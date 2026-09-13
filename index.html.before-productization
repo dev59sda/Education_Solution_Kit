@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>SWIT — Universal Timetable Machine</title>
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+  <!-- =====================================================
+       SWIT — UNIVERSAL TIMETABLE MACHINE
+       MASTER APPLICATION SHELL
+  ====================================================== -->
+
+  <header class="app-header">
+
+    <div class="brand">
+      <h1>Education Solution Kit</h1>
+      <p>Universal Timetable Machine</p>
+    </div>
+
+    <div class="school-identity">
+      <strong id="displaySchoolName"></strong>
+      <span id="displayAcademicSession"></span>
+      <span id="displayCurrentTerm"></span>
+    </div>
+
+  </header>
+
+
+  <!-- =====================================================
+       MAIN APPLICATION
+  ====================================================== -->
+
+  <main id="switApp">
+
+
+    <!-- ===================================================
+         DASHBOARD
+    ==================================================== -->
+
+    <section id="dashboardSection" class="app-section">
+
+      <div class="section-header">
+        <h2>SWIT Dashboard</h2>
+        <p>
+          The school provides the data. SWIT processes the data
+          and produces the timetable and related results.
+        </p>
+      </div>
+
+
+      <div class="dashboard-grid">
+
+        <div class="dashboard-card">
+          <span>School</span>
+          <strong id="dashboardSchool"></strong>
+        </div>
+
+        <div class="dashboard-card">
+          <span>Academic Session</span>
+          <strong id="dashboardSession"></strong>
+        </div>
+
+        <div class="dashboard-card">
+          <span>Current Term</span>
+          <strong id="dashboardTerm"></strong>
+        </div>
+
+        <div class="dashboard-card">
+          <span>School Days</span>
+          <strong id="dashboardSchoolDays"></strong>
+        </div>
+
+      </div>
+
+    </section>
+
+
+    <!-- ===================================================
+         SCHOOL SETUP
+    ==================================================== -->
+
+    <section id="schoolSetupSection" class="app-section">
+
+      <div class="section-header">
+        <h2>School Setup</h2>
+
+        <p>
+          Configure the school's identity, operating structure,
+          working days and time rules.
+        </p>
+      </div>
+
+
+      <div class="module-card">
+
+        <h3>School Identity</h3>
+
+        <div class="form-grid">
+
+          <div class="form-field">
+            <label for="schoolName">
+              School Name
+            </label>
+
+            <input
+              type="text"
+              id="schoolName"
+              placeholder="Enter school name"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="academicSession">
+              Academic Session
+            </label>
+
+            <input
+              type="text"
+              id="academicSession"
+              placeholder="Enter academic session"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="currentTerm">
+              Current Term
+            </label>
+
+            <select id="currentTerm">
+
+              <option value="">
+                Select term
+              </option>
+
+              <option value="First Term">
+                First Term
+              </option>
+
+              <option value="Second Term">
+                Second Term
+              </option>
+
+              <option value="Third Term">
+                Third Term
+              </option>
+
+            </select>
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- SCHOOL STRUCTURE -->
+
+      <div class="module-card">
+
+        <h3>School Structure</h3>
+
+        <p class="module-description">
+          Define the school's own operating structure.
+          SWIT does not impose fixed school rules.
+        </p>
+
+
+        <div class="form-grid">
+
+          <div class="form-field">
+            <label for="schoolOpeningTime">
+              School Opening
+            </label>
+
+            <input
+              type="text"
+              id="schoolOpeningTime"
+              placeholder="Enter opening time"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="assemblyStart">
+              Assembly Start
+            </label>
+
+            <input
+              type="text"
+              id="assemblyStart"
+              placeholder="Enter assembly start"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="assemblyEnd">
+              Assembly End
+            </label>
+
+            <input
+              type="text"
+              id="assemblyEnd"
+              placeholder="Enter assembly end"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="lessonDuration">
+              Lesson Duration
+            </label>
+
+            <input
+              type="number"
+              id="lessonDuration"
+              min="1"
+              placeholder="Minutes"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="numberOfPeriods">
+              Number of Periods
+            </label>
+
+            <input
+              type="number"
+              id="numberOfPeriods"
+              min="1"
+              placeholder="Enter number of periods"
+            >
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- BREAK STRUCTURE -->
+
+      <div class="module-card">
+
+        <h3>Break Structure</h3>
+
+        <div class="form-grid">
+
+          <div class="form-field">
+            <label for="longBreakAfter">
+              Long Break After Period
+            </label>
+
+            <input
+              type="number"
+              id="longBreakAfter"
+              min="1"
+              placeholder="Period number"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="longBreakDuration">
+              Long Break Duration
+            </label>
+
+            <input
+              type="number"
+              id="longBreakDuration"
+              min="1"
+              placeholder="Minutes"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="shortBreakAfter">
+              Short Break After Period
+            </label>
+
+            <input
+              type="number"
+              id="shortBreakAfter"
+              min="1"
+              placeholder="Period number"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="shortBreakDuration">
+              Short Break Duration
+            </label>
+
+            <input
+              type="number"
+              id="shortBreakDuration"
+              min="1"
+              placeholder="Minutes"
+            >
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- DAILY ARRANGEMENT -->
+
+      <div class="module-card">
+
+        <h3>Daily Arrangement</h3>
+
+        <p class="module-description">
+          Each school may define its own daily closing times.
+        </p>
+
+
+        <div class="form-grid">
+
+          <div class="form-field">
+            <label for="mondayClosing">
+              Monday Closing
+            </label>
+
+            <input
+              type="text"
+              id="mondayClosing"
+              placeholder="Enter closing time"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="tuesdayClosing">
+              Tuesday Closing
+            </label>
+
+            <input
+              type="text"
+              id="tuesdayClosing"
+              placeholder="Enter closing time"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="wednesdayClosing">
+              Wednesday Closing
+            </label>
+
+            <input
+              type="text"
+              id="wednesdayClosing"
+              placeholder="Enter closing time"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="thursdayClosing">
+              Thursday Closing
+            </label>
+
+            <input
+              type="text"
+              id="thursdayClosing"
+              placeholder="Enter closing time"
+            >
+          </div>
+
+
+          <div class="form-field">
+            <label for="fridayClosing">
+              Friday Closing
+            </label>
+
+            <input
+              type="text"
+              id="fridayClosing"
+              placeholder="Enter closing time"
+            >
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <!-- SPECIAL ACTIVITIES -->
+
+      <div class="module-card">
+
+        <h3>Special Activities</h3>
+
+        <p class="module-description">
+          Add activities that occupy specific periods or times.
+        </p>
+
+        <div id="specialActivitiesContainer"></div>
+
+        <button
+          type="button"
+          id="addSpecialActivity"
+        >
+          Add Special Activity
+        </button>
+
+      </div>
+
+
+      <div class="setup-actions">
+
+        <button
+          type="button"
+          id="saveSchoolSetup"
+        >
+          Save School Setup
+        </button>
+
+      </div>
+
+    </section>
+
+
+    <!-- ===================================================
+         TEACHER MANAGEMENT
+    ==================================================== -->
+
+    <section id="teacherSection" class="app-section">
+
+      <div class="section-header">
+        <h2>Teacher Management</h2>
+        <p>
+          Manage teachers and their teaching information.
+        </p>
+      </div>
+
+      <div id="teacherManagementContainer"></div>
+
+    </section>
+
+
+    <!-- ===================================================
+         CLASS MANAGEMENT
+    ==================================================== -->
+
+    <section id="classSection" class="app-section">
+
+      <div class="section-header">
+        <h2>Class Management</h2>
+        <p>
+          Manage classes, arms and class requirements.
+        </p>
+      </div>
+
+      <div id="classManagementContainer"></div>
+
+    </section>
+
+
+    <!-- ===================================================
+         SUBJECT MANAGEMENT
+    ==================================================== -->
+
+    <section id="subjectSection" class="app-section">
+
+      <div class="section-header">
+        <h2>Subject Management</h2>
+        <p>
+          Manage subjects offered by the school.
+        </p>
+      </div>
+
+      <div id="subjectManagementContainer"></div>
+
+    </section>
+
+
+    <!-- ===================================================
+         SUBJECT ALLOCATION
+    ==================================================== -->
+
+    <section id="allocationSection" class="app-section">
+
+      <div class="section-header">
+        <h2>Subject Allocation</h2>
+        <p>
+          Define which subjects are taught, by whom,
+          to which classes and according to the school's requirements.
+        </p>
+      </div>
+
+      <div id="allocationManagementContainer"></div>
+
+    </section>
+
+
+    <!-- ===================================================
+         AUTOMATIC ALLOCATION
+    ==================================================== -->
+
+    <section id="automaticAllocationSection" class="app-section">
+
+      <div class="section-header">
+        <h2>Automatic Allocation</h2>
+        <p>
+          SWIT processes the school's data and creates
+          a valid timetable allocation.
+        </p>
+      </div>
+
+      <div id="automaticAllocationContainer"></div>
+
+      <button
+        type="button"
+        id="runAutomaticAllocation"
+      >
+        Run Automatic Allocation
+      </button>
+
+    </section>
+
+
+    <!-- ===================================================
+         CONFLICT DETECTION
+    ==================================================== -->
+
+    <section id="conflictSection" class="app-section">
+
+      <div class="section-header">
+        <h2>Conflict Detection</h2>
+        <p>
+          Detect teacher, class, subject and period conflicts.
+        </p>
+      </div>
+
+      <div id="conflictResults"></div>
+
+    </section>
+
+
+    <!-- ===================================================
+         TIMETABLE
+    ==================================================== -->
+
+    <section id="timetableSection" class="app-section">
+
+      <div class="section-header">
+
+        <h2>School Timetable</h2>
+
+        <p>
+          Final timetable generated from the school's
+          configuration and allocation data.
+        </p>
+
+      </div>
+
+
+      <div class="timetable-container">
+
+        <table id="schoolTimetable">
+
+          <thead>
+
+            <tr>
+              <th>Time</th>
+              <th>Monday</th>
+              <th>Tuesday</th>
+              <th>Wednesday</th>
+              <th>Thursday</th>
+              <th>Friday</th>
+            </tr>
+
+          </thead>
+
+          <tbody id="timetableBody">
+
+            <tr>
+              <td colspan="6">
+                No timetable generated.
+              </td>
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </section>
+
+
+    <!-- ===================================================
+         TEACHER TIMETABLE
+    ==================================================== -->
+
+    <section id="teacherTimetableSection" class="app-section">
+
+      <div class="section-header">
+
+        <h2>Teacher Timetable</h2>
+
+        <p>
+          View an individual teacher's timetable.
+        </p>
+
+      </div>
+
+      <div id="teacherTimetableContainer"></div>
+
+    </section>
+
+
+    <!-- ===================================================
+         CLASS TIMETABLE
+    ==================================================== -->
+
+    <section id="classTimetableSection" class="app-section">
+
+      <div class="section-header">
+
+        <h2>Class Timetable</h2>
+
+        <p>
+          View the complete timetable for a class.
+        </p>
+
+      </div>
+
+      <div id="classTimetableContainer"></div>
+
+    </section>
+
+
+    <!-- ===================================================
+         REPORTS
+    ==================================================== -->
+
+    <section id="reportsSection" class="app-section">
+
+      <div class="section-header">
+
+        <h2>Reports</h2>
+
+        <p>
+          View allocation, workload, conflict and timetable reports.
+        </p>
+
+      </div>
+
+      <div id="reportsContainer"></div>
+
+    </section>
+
+
+  </main>
+
+
+  <!-- =====================================================
+       SWIT NAVIGATION
+  ====================================================== -->
+
+  <nav id="switNavigation">
+
+    <button type="button" data-section="dashboardSection">
+      Dashboard
+    </button>
+
+    <button type="button" data-section="schoolSetupSection">
+      School Setup
+    </button>
+
+    <button type="button" data-section="teacherSection">
+      Teachers
+    </button>
+
+    <button type="button" data-section="classSection">
+      Classes
+    </button>
+
+    <button type="button" data-section="subjectSection">
+      Subjects
+    </button>
+
+    <button type="button" data-section="allocationSection">
+      Allocation
+    </button>
+
+    <button type="button" data-section="automaticAllocationSection">
+      Automatic Allocation
+    </button>
+
+    <button type="button" data-section="conflictSection">
+      Conflicts
+    </button>
+
+    <button type="button" data-section="timetableSection">
+      Timetable
+    </button>
+
+    <button type="button" data-section="reportsSection">
+      Reports
+    </button>
+
+  </nav>
+
+
+  <!-- =====================================================
+       JAVASCRIPT
+       Engines will be added after the HTML foundation
+       has been verified.
+  ====================================================== -->
+
+  <p>Smart Wizard Information Technology</p>
+
+  <script src="js/schoolConfig.js"></script>
+  <script src="js/specialActivities.js"></script>
+<script src="js/schoolSetup.js"></script>
+<script src="js/timeEngine.js"></script>
+<script src="js/teacherManagement.js"></script>
+<script src="js/classManagement.js"></script>
+<script src="js/timetablePrinter.js"></script>
+<script src="js/subjectManagement.js"></script>
+<script src="js/subjectAllocation.js"></script>
+<script src="js/automaticAllocation.js"></script>
+<script src="js/conflictDetection.js"></script>
+<script src="js/timetableEngine.js"></script>
+<script src="js/automaticAllocationUI.js"></script>
+<script src="js/conflictDetectionUI.js"></script>
+<script src="js/timetableUI.js"></script>
+<script src="js/adminTools.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>

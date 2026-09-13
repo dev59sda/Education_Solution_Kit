@@ -1,0 +1,1327 @@
+(function () {
+  "use strict";
+
+  function getElement(id) {
+    return document.getElementById(id);
+  }
+
+  function escapeHTML(value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  function getDays() {
+    return [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday"
+    ];
+  }
+
+  function getTeacherName(id) {
+    if (
+      window.SWIT_TEACHERS &&
+      typeof window.SWIT_TEACHERS.get === "function"
+    ) {
+      const teacher = window.SWIT_TEACHERS.get(id);
+      return teacher ? teacher.name : id;
+    }
+
+    return id;
+  }
+
+  function getSubjectName(id) {
+    if (
+      window.SWIT_SUBJECTS &&
+      typeof window.SWIT_SUBJECTS.get === "function"
+    ) {
+      const subject = window.SWIT_SUBJECTS.get(id);
+      return subject ? subject.name : id;
+    }
+
+    return id;
+  }
+
+  function getClassName(id) {
+    if (
+      window.SWIT_CLASSES &&
+      typeof window.SWIT_CLASSES.get === "function"
+    ) {
+      const schoolClass = window.SWIT_CLASSES.get(id);
+      return schoolClass ? schoolClass.name : id;
+    }
+
+    return id;
+  }
+
+  function getTeachers() {
+    if (
+      window.SWIT_TEACHERS &&
+      typeof window.SWIT_TEACHERS.getTeachers === "function"
+    ) {
+      return window.SWIT_TEACHERS.getTeachers() || [];
+    }
+
+    return [];
+  }
+
+  function getClasses() {
+    if (
+      window.SWIT_CLASSES &&
+      typeof window.SWIT_CLASSES.getClasses === "function"
+    ) {
+      return window.SWIT_CLASSES.getClasses() || [];
+    }
+
+    if (
+      window.SWIT_CLASSES &&
+      typeof window.SWIT_CLASSES.getAll === "function"
+    ) {
+      return window.SWIT_CLASSES.getAll() || [];
+    }
+
+    return [];
+  }
+
+  function normalizeTime(value) {
+    return typeof value === "string"
+      ? value.trim()
+      : "";
+  }
+
+  function normalizePeriodNumber(value) {
+    const number = Number(value);
+
+    return Number.isInteger(number) && number > 0
+      ? number
+      : null;
+  }
+
+  function getDaySchedule(dayName) {
+    if (
+      window.SWIT_TIME &&
+      typeof window.SWIT_TIME.getDay === "function"
+    ) {
+      return window.SWIT_TIME.getDay(dayName);
+    }
+
+    return null;
+  }
+
+  function getTimeSchedule() {
+    if (
+      window.SWIT_TIME &&
+      typeof window.SWIT_TIME.get === "function"
+    ) {
+      return window.SWIT_TIME.get();
+    }
+
+    return null;
+  }
+
+  function ensureTimeSchedule() {
+    let schedule = getTimeSchedule();
+
+    if (
+      !schedule &&
+      window.SWIT_TIME &&
+      typeof window.SWIT_TIME.generate === "function"
+    ) {
+      schedule = window.SWIT_TIME.generate();
+    }
+
+    return schedule;
+  }
+
+  function getTimeRows() {
+    ensureTimeSchedule();
+
+    const rows = {};
+
+    getDays().forEach(function (dayName) {
+      const day = getDaySchedule(dayName);
+
+      if (!day || !Array.isArray(day.events)) {
+        return;
+      }
+
+      day.events.forEach(function (event) {
+        if (!event) {
+          return;
+        }
+
+        const type =
+          typeof event.type === "string"
+            ? event.type.trim().toLowerCase()
+            : "";
+
+        const periodNumber =
+          normalizePeriodNumber(
+            event.periodNumber ??
+            event.period ??
+            event.number
+          );
+
+        const startTime =
+          normalizeTime(
+            event.startTime ??
+            event.start ??
+            event.from
+          );
+
+        const endTime =
+          normalizeTime(
+            event.endTime ??
+            event.end ??
+            event.to
+          );
+
+        if (
+          periodNumber === null &&
+          type !== "break"
+        ) {
+          return;
+        }
+
+        const key =
+          periodNumber !== null
+            ? "period|" + periodNumber
+            : "event|" + startTime + "|" + endTime;
+
+        if (!rows[key]) {
+          rows[key] = {
+            periodNumber: periodNumber,
+            startTime: startTime,
+            endTime: endTime,
+            events: {}
+          };
+        }
+
+        rows[key].events[dayName] = {
+          type: type,
+          label:
+            event.label ||
+            event.name ||
+            event.title ||
+            ""
+        };
+
+        if (!rows[key].startTime) {
+          rows[key].startTime = startTime;
+        }
+
+        if (!rows[key].endTime) {
+          rows[key].endTime = endTime;
+        }
+      });
+    });
+
+    return Object.values(rows).sort(function (a, b) {
+      const aNumber =
+        a.periodNumber === null
+          ? 9999
+          : a.periodNumber;
+
+      const bNumber =
+        b.periodNumber === null
+          ? 9999
+          : b.periodNumber;
+
+      if (aNumber !== bNumber) {
+        return aNumber - bNumber;
+      }
+
+      return String(a.startTime).localeCompare(
+        String(b.startTime)
+      );
+    });
+  }
+
+  function getFinalResult() {
+    if (
+      !window.SWIT_TIMETABLE ||
+      typeof window.SWIT_TIMETABLE.get !== "function"
+    ) {
+      return null;
+    }
+
+    const result = window.SWIT_TIMETABLE.get();
+
+    if (
+      !result ||
+      result.valid !== true ||
+      result.status !== "complete" ||
+      !Array.isArray(result.rows)
+    ) {
+      return null;
+    }
+
+    return result;
+  }
+
+  function createPlacementMap(rows) {
+    const map = {};
+
+    if (!Array.isArray(rows)) {
+      return map;
+    }
+
+    rows.forEach(function (row) {
+      if (!row) {
+        return;
+      }
+
+      const periodNumber =
+        normalizePeriodNumber(row.periodNumber);
+
+      if (periodNumber === null) {
+        return;
+      }
+
+      const key =
+        String(row.day || "").trim() +
+        "|" +
+        periodNumber;
+
+      if (!map[key]) {
+        map[key] = [];
+      }
+
+      map[key].push(row);
+    });
+
+    return map;
+  }
+
+  function renderPlacement(placements) {
+    if (
+      !Array.isArray(placements) ||
+      placements.length === 0
+    ) {
+      return "—";
+    }
+
+    let html = "";
+
+    placements.forEach(function (placement) {
+      html += `
+        <div class="timetable-entry">
+          <strong>
+            ${escapeHTML(
+              getSubjectName(placement.subjectId)
+            )}
+          </strong>
+          <br>
+          <span>
+            ${escapeHTML(
+              getClassName(placement.classId)
+            )}
+          </span>
+          <br>
+          <small>
+            ${escapeHTML(
+              getTeacherName(placement.teacherId)
+            )}
+          </small>
+        </div>
+      `;
+    });
+
+    return html;
+  }
+
+  /*
+   * =========================================================
+   * SCHOOL TIMETABLE
+   * =========================================================
+   */
+
+  function renderDefaultGrid() {
+    const table = getElement("schoolTimetable");
+    const body = getElement("timetableBody");
+
+    if (!table || !body) {
+      return;
+    }
+
+    table.style.display = "table";
+
+    const timeRows = getTimeRows();
+
+    if (timeRows.length === 0) {
+      body.innerHTML = `
+        <tr>
+          <td colspan="6">
+            School time periods are not available yet.
+          </td>
+        </tr>
+      `;
+
+      return;
+    }
+
+    let html = "";
+
+    timeRows.forEach(function (row) {
+      const periodText =
+        row.periodNumber !== null
+          ? "Period " + row.periodNumber
+          : "";
+
+      const timeText =
+        row.startTime && row.endTime
+          ? escapeHTML(row.startTime) +
+            " – " +
+            escapeHTML(row.endTime)
+          : "";
+
+      let breakRow = false;
+
+      getDays().forEach(function (dayName) {
+        const event = row.events[dayName];
+
+        if (
+          event &&
+          event.type === "break"
+        ) {
+          breakRow = true;
+        }
+      });
+
+      html += `
+        <tr class="${
+          breakRow
+            ? "timetable-break-row"
+            : ""
+        }">
+
+          <td>
+            <strong>
+              ${escapeHTML(periodText)}
+            </strong>
+
+            ${
+              timeText
+                ? `
+                  <br>
+                  <small>
+                    ${timeText}
+                  </small>
+                `
+                : ""
+            }
+          </td>
+      `;
+
+      getDays().forEach(function (dayName) {
+        const event = row.events[dayName];
+
+        if (
+          event &&
+          event.type === "break"
+        ) {
+          html += `
+            <td class="timetable-break-cell">
+              <strong>
+                ${escapeHTML(
+                  event.label || "BREAK"
+                )}
+              </strong>
+            </td>
+          `;
+        } else {
+          html += `
+            <td>—</td>
+          `;
+        }
+      });
+
+      html += `
+        </tr>
+      `;
+    });
+
+    body.innerHTML = html;
+  }
+
+  function renderFinalTimetable(result) {
+    const body = getElement("timetableBody");
+
+    if (
+      !body ||
+      !result ||
+      !Array.isArray(result.rows)
+    ) {
+      renderDefaultGrid();
+      return;
+    }
+
+    const placementMap =
+      createPlacementMap(result.rows);
+
+    const timeRows = getTimeRows();
+
+    if (timeRows.length === 0) {
+      renderDefaultGrid();
+      return;
+    }
+
+    let html = "";
+
+    timeRows.forEach(function (row) {
+      const periodNumber = row.periodNumber;
+
+      const periodText =
+        periodNumber !== null
+          ? "Period " + periodNumber
+          : "";
+
+      const timeText =
+        row.startTime && row.endTime
+          ? escapeHTML(row.startTime) +
+            " – " +
+            escapeHTML(row.endTime)
+          : "";
+
+      let breakRow = false;
+
+      getDays().forEach(function (dayName) {
+        const event = row.events[dayName];
+
+        if (
+          event &&
+          event.type === "break"
+        ) {
+          breakRow = true;
+        }
+      });
+
+      html += `
+        <tr class="${
+          breakRow
+            ? "timetable-break-row"
+            : ""
+        }">
+
+          <td>
+            <strong>
+              ${escapeHTML(periodText)}
+            </strong>
+
+            ${
+              timeText
+                ? `
+                  <br>
+                  <small>
+                    ${timeText}
+                  </small>
+                `
+                : ""
+            }
+          </td>
+      `;
+
+      getDays().forEach(function (dayName) {
+        const event = row.events[dayName];
+
+        if (
+          event &&
+          event.type === "break"
+        ) {
+          html += `
+            <td class="timetable-break-cell">
+              <strong>
+                ${escapeHTML(
+                  event.label || "BREAK"
+                )}
+              </strong>
+            </td>
+          `;
+
+          return;
+        }
+
+        const key =
+          dayName +
+          "|" +
+          periodNumber;
+
+        html += `
+          <td>
+            ${renderPlacement(
+              placementMap[key] || []
+            )}
+          </td>
+        `;
+      });
+
+      html += `
+        </tr>
+      `;
+    });
+
+    body.innerHTML = html;
+  }
+
+  /*
+   * =========================================================
+   * INDIVIDUAL TIMETABLE
+   * =========================================================
+   */
+
+  function renderIndividualTimetable(
+    container,
+    result,
+    filterType,
+    selectedId
+  ) {
+    if (!container) {
+      return;
+    }
+
+    if (!result) {
+      container.innerHTML = `
+        <div class="timetable-message">
+          Generate and approve a complete timetable first.
+        </div>
+      `;
+      return;
+    }
+
+    const rows = result.rows.filter(function (row) {
+      if (!row) {
+        return false;
+      }
+
+      if (filterType === "teacher") {
+        return String(row.teacherId) === String(selectedId);
+      }
+
+      if (filterType === "class") {
+        return String(row.classId) === String(selectedId);
+      }
+
+      return false;
+    });
+
+    const placementMap = createPlacementMap(rows);
+    const timeRows = getTimeRows();
+
+    let html = `
+      <table class="individual-timetable">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Monday</th>
+            <th>Tuesday</th>
+            <th>Wednesday</th>
+            <th>Thursday</th>
+            <th>Friday</th>
+          </tr>
+        </thead>
+        <tbody>
+    `;
+
+    timeRows.forEach(function (timeRow) {
+      const periodNumber =
+        timeRow.periodNumber;
+
+      let breakRow = false;
+
+      getDays().forEach(function (dayName) {
+        const event =
+          timeRow.events[dayName];
+
+        if (
+          event &&
+          event.type === "break"
+        ) {
+          breakRow = true;
+        }
+      });
+
+      html += `
+        <tr class="${
+          breakRow
+            ? "timetable-break-row"
+            : ""
+        }">
+          <td>
+            <strong>
+              ${
+                periodNumber !== null
+                  ? "Period " + periodNumber
+                  : ""
+              }
+            </strong>
+            <br>
+            <small>
+              ${escapeHTML(
+                timeRow.startTime
+              )}
+              –
+              ${escapeHTML(
+                timeRow.endTime
+              )}
+            </small>
+          </td>
+      `;
+
+      getDays().forEach(function (dayName) {
+        const event =
+          timeRow.events[dayName];
+
+        if (
+          event &&
+          event.type === "break"
+        ) {
+          html += `
+            <td class="timetable-break-cell">
+              <strong>
+                ${escapeHTML(
+                  event.label || "BREAK"
+                )}
+              </strong>
+            </td>
+          `;
+          return;
+        }
+
+        const key =
+          dayName +
+          "|" +
+          periodNumber;
+
+        const placements =
+          placementMap[key] || [];
+
+        if (placements.length === 0) {
+          html += `<td>—</td>`;
+          return;
+        }
+
+        html += `
+          <td>
+            ${placements
+              .map(function (placement) {
+                if (filterType === "teacher") {
+                  return `
+                    <div class="timetable-entry">
+                      <strong>
+                        ${escapeHTML(
+                          getSubjectName(
+                            placement.subjectId
+                          )
+                        )}
+                      </strong>
+                      <br>
+                      <small>
+                        ${escapeHTML(
+                          getClassName(
+                            placement.classId
+                          )
+                        )}
+                      </small>
+                    </div>
+                  `;
+                }
+
+                return `
+                  <div class="timetable-entry">
+                    <strong>
+                      ${escapeHTML(
+                        getSubjectName(
+                          placement.subjectId
+                        )
+                      )}
+                    </strong>
+                    <br>
+                    <small>
+                      ${escapeHTML(
+                        getTeacherName(
+                          placement.teacherId
+                        )
+                      )}
+                    </small>
+                  </div>
+                `;
+              })
+              .join("")}
+          </td>
+        `;
+      });
+
+      html += `</tr>`;
+    });
+
+    html += `
+        </tbody>
+      </table>
+    `;
+
+    container.innerHTML = html;
+  }
+
+  /*
+   * =========================================================
+   * PRINT
+   * =========================================================
+   */
+
+  function printTable(title, table) {
+    if (!table) {
+      return;
+    }
+
+    const printWindow =
+      window.open("", "_blank");
+
+    if (!printWindow) {
+      alert(
+        "Printing window was blocked. Please allow pop-ups for this application."
+      );
+      return;
+    }
+
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <title>${escapeHTML(title)}</title>
+
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+          }
+
+          h1 {
+            text-align: center;
+            margin-bottom: 20px;
+          }
+
+          table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+
+          th,
+          td {
+            border: 1px solid #000;
+            padding: 8px;
+            text-align: center;
+            vertical-align: middle;
+          }
+
+          th {
+            font-weight: bold;
+          }
+
+          .timetable-entry {
+            margin: 3px 0;
+          }
+
+          .timetable-break-cell {
+            font-weight: bold;
+          }
+
+          @media print {
+            body {
+              margin: 10mm;
+            }
+          }
+        </style>
+      </head>
+
+      <body>
+        <h1>${escapeHTML(title)}</h1>
+        ${table.outerHTML}
+      </body>
+      </html>
+    `);
+
+    printWindow.document.close();
+
+    printWindow.focus();
+
+    setTimeout(function () {
+      printWindow.print();
+    }, 300);
+  }
+
+  function addPrintButton(
+    container,
+    id,
+    label,
+    getTable,
+    getTitle
+  ) {
+    if (!container) {
+      return;
+    }
+
+    if (getElement(id)) {
+      return;
+    }
+
+    const button =
+      document.createElement("button");
+
+    button.type = "button";
+    button.id = id;
+    button.textContent = label;
+
+    button.addEventListener(
+      "click",
+      function () {
+        const table = getTable();
+
+        if (!table) {
+          alert(
+            "There is no timetable available to print."
+          );
+          return;
+        }
+
+        printTable(
+          getTitle(),
+          table
+        );
+      }
+    );
+
+    container.appendChild(button);
+  }
+
+  /*
+   * =========================================================
+   * TEACHER TIMETABLE
+   * =========================================================
+   */
+
+  function initializeTeacherTimetable() {
+    const container =
+      getElement(
+        "teacherTimetableContainer"
+      );
+
+    if (!container) {
+      return;
+    }
+
+    if (
+      getElement(
+        "teacherTimetableControls"
+      )
+    ) {
+      return;
+    }
+
+    const controls =
+      document.createElement("div");
+
+    controls.id =
+      "teacherTimetableControls";
+
+    controls.innerHTML = `
+      <label for="teacherTimetableSelect">
+        Select Teacher
+      </label>
+
+      <select id="teacherTimetableSelect">
+        <option value="">
+          Select a teacher
+        </option>
+      </select>
+
+      <button
+        type="button"
+        id="printTeacherTimetable"
+      >
+        Print Teacher Timetable
+      </button>
+    `;
+
+    container.parentNode.insertBefore(
+      controls,
+      container
+    );
+
+    const select =
+      getElement(
+        "teacherTimetableSelect"
+      );
+
+    const teachers =
+      getTeachers();
+
+    teachers.forEach(function (teacher) {
+      if (!teacher) {
+        return;
+      }
+
+      const option =
+        document.createElement("option");
+
+      option.value =
+        teacher.id ?? "";
+
+      option.textContent =
+        teacher.name ??
+        teacher.id ??
+        "Teacher";
+
+      select.appendChild(option);
+    });
+
+    select.addEventListener(
+      "change",
+      function () {
+        const result =
+          getFinalResult();
+
+        if (!select.value) {
+          container.innerHTML = `
+            <div class="timetable-message">
+              Select a teacher to view the timetable.
+            </div>
+          `;
+          return;
+        }
+
+        renderIndividualTimetable(
+          container,
+          result,
+          "teacher",
+          select.value
+        );
+      }
+    );
+
+    getElement(
+      "printTeacherTimetable"
+    ).addEventListener(
+      "click",
+      function () {
+        if (!select.value) {
+          alert(
+            "Please select a teacher first."
+          );
+          return;
+        }
+
+        const table =
+          container.querySelector(
+            "table"
+          );
+
+        if (!table) {
+          alert(
+            "Generate a complete timetable first."
+          );
+          return;
+        }
+
+        printTable(
+          "Teacher Timetable — " +
+          getTeacherName(select.value),
+          table
+        );
+      }
+    );
+  }
+
+  /*
+   * =========================================================
+   * CLASS TIMETABLE
+   * =========================================================
+   */
+
+  function initializeClassTimetable() {
+    const container =
+      getElement(
+        "classTimetableContainer"
+      );
+
+    if (!container) {
+      return;
+    }
+
+    if (
+      getElement(
+        "classTimetableControls"
+      )
+    ) {
+      return;
+    }
+
+    const controls =
+      document.createElement("div");
+
+    controls.id =
+      "classTimetableControls";
+
+    controls.innerHTML = `
+      <label for="classTimetableSelect">
+        Select Class
+      </label>
+
+      <select id="classTimetableSelect">
+        <option value="">
+          Select a class
+        </option>
+      </select>
+
+      <button
+        type="button"
+        id="printClassTimetable"
+      >
+        Print Class Timetable
+      </button>
+    `;
+
+    container.parentNode.insertBefore(
+      controls,
+      container
+    );
+
+    const select =
+      getElement(
+        "classTimetableSelect"
+      );
+
+    const classes =
+      getClasses();
+
+    classes.forEach(function (schoolClass) {
+      if (!schoolClass) {
+        return;
+      }
+
+      const option =
+        document.createElement("option");
+
+      option.value =
+        schoolClass.id ?? "";
+
+      option.textContent =
+        schoolClass.name ??
+        schoolClass.id ??
+        "Class";
+
+      select.appendChild(option);
+    });
+
+    select.addEventListener(
+      "change",
+      function () {
+        const result =
+          getFinalResult();
+
+        if (!select.value) {
+          container.innerHTML = `
+            <div class="timetable-message">
+              Select a class to view the timetable.
+            </div>
+          `;
+          return;
+        }
+
+        renderIndividualTimetable(
+          container,
+          result,
+          "class",
+          select.value
+        );
+      }
+    );
+
+    getElement(
+      "printClassTimetable"
+    ).addEventListener(
+      "click",
+      function () {
+        if (!select.value) {
+          alert(
+            "Please select a class first."
+          );
+          return;
+        }
+
+        const table =
+          container.querySelector(
+            "table"
+          );
+
+        if (!table) {
+          alert(
+            "Generate a complete timetable first."
+          );
+          return;
+        }
+
+        printTable(
+          "Class Timetable — " +
+          getClassName(select.value),
+          table
+        );
+      }
+    );
+  }
+
+  /*
+   * =========================================================
+   * SCHOOL PRINT BUTTON
+   * =========================================================
+   */
+
+  function initializeSchoolPrint() {
+    const table =
+      getElement("schoolTimetable");
+
+    if (!table) {
+      return;
+    }
+
+    const container =
+      table.parentNode;
+
+    if (
+      getElement(
+        "printSchoolTimetable"
+      )
+    ) {
+      return;
+    }
+
+    const button =
+      document.createElement("button");
+
+    button.type = "button";
+    button.id =
+      "printSchoolTimetable";
+
+    button.textContent =
+      "Print School Timetable";
+
+    button.addEventListener(
+      "click",
+      function () {
+        printTable(
+          "School Timetable",
+          table
+        );
+      }
+    );
+
+    container.parentNode.insertBefore(
+      button,
+      container
+    );
+  }
+
+  /*
+   * =========================================================
+   * MAIN RENDER
+   * =========================================================
+   */
+
+  function render() {
+    const table =
+      getElement("schoolTimetable");
+
+    if (!table) {
+      return;
+    }
+
+    table.style.display = "table";
+
+    renderDefaultGrid();
+
+    const result =
+      getFinalResult();
+
+    if (result) {
+      renderFinalTimetable(result);
+    }
+
+    initializeSchoolPrint();
+    initializeTeacherTimetable();
+    initializeClassTimetable();
+  }
+
+  function generate() {
+    if (
+      !window.SWIT_TIMETABLE ||
+      typeof window.SWIT_TIMETABLE.generate !==
+        "function"
+    ) {
+      renderDefaultGrid();
+      return null;
+    }
+
+    const result =
+      window.SWIT_TIMETABLE.generate();
+
+    if (
+      result &&
+      result.valid === true &&
+      result.status === "complete"
+    ) {
+      renderFinalTimetable(result);
+    } else {
+      renderDefaultGrid();
+    }
+
+    initializeSchoolPrint();
+    initializeTeacherTimetable();
+    initializeClassTimetable();
+
+    return result;
+  }
+
+  /*
+   * =========================================================
+   * INITIALIZATION
+   * =========================================================
+   */
+
+  function initialize() {
+    render();
+
+    document.addEventListener(
+      "swit:automatic-allocation-complete",
+      function () {
+        renderDefaultGrid();
+        initializeTeacherTimetable();
+        initializeClassTimetable();
+      }
+    );
+
+    document.addEventListener(
+      "swit:conflict-detection-complete",
+      function () {
+        generate();
+      }
+    );
+  }
+
+  window.SWIT_TIMETABLE_UI = {
+    initialize: initialize,
+    generate: generate,
+    render: render
+  };
+
+  document.addEventListener(
+    "DOMContentLoaded",
+    initialize
+  );
+
+})();

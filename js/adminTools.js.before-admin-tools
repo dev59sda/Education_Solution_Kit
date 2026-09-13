@@ -1,0 +1,169 @@
+(function () {
+  "use strict";
+
+  /* =========================================================
+     SWIT — ADMINISTRATOR TOOLS
+     =========================================================
+
+     Responsibility:
+     - Protect administrator-only maintenance functions.
+     - Clear generated/test timetable results.
+     - NEVER delete master data or school time configuration.
+
+     Protected master data:
+     - School Configuration / Time Structure
+     - Teachers
+     - Classes
+     - Subjects
+     - Subject Allocations
+
+     Generated data that may be cleared:
+     - Automatic Allocation Result
+     - Conflict Detection Result
+     - Final Timetable Result
+     ========================================================= */
+
+
+  /* =========================================================
+     GENERATED DATA KEYS
+     ========================================================= */
+
+  const GENERATED_KEYS = [
+    "switAutomaticAllocationResult",
+    "switConflictDetectionResult",
+    "switFinalTimetable"
+  ];
+
+
+  /* =========================================================
+     ADMINISTRATOR ACCESS
+     ========================================================= */
+
+  function isAdministratorLoggedIn() {
+
+    return (
+      window.SWIT_ADMIN_AUTH &&
+      typeof window.SWIT_ADMIN_AUTH.isLoggedIn === "function" &&
+      window.SWIT_ADMIN_AUTH.isLoggedIn()
+    );
+
+  }
+
+
+  /* =========================================================
+     CLEAR GENERATED RECORDS
+     ========================================================= */
+
+  function clearGeneratedRecords() {
+
+    if (!isAdministratorLoggedIn()) {
+
+      return {
+        success: false,
+        message:
+          "Administrator login is required to clear generated data."
+      };
+
+    }
+
+
+    try {
+
+      /* -----------------------------------------------------
+         Remove generated Local Storage records only.
+         ----------------------------------------------------- */
+
+      GENERATED_KEYS.forEach(
+        function (key) {
+
+          localStorage.removeItem(key);
+
+        }
+      );
+
+
+      /* -----------------------------------------------------
+         Clear in-memory Automatic Allocation result.
+         ----------------------------------------------------- */
+
+      if (
+        window.SWIT_AUTOMATIC_ALLOCATION &&
+        typeof window.SWIT_AUTOMATIC_ALLOCATION.clear ===
+          "function"
+      ) {
+
+        window.SWIT_AUTOMATIC_ALLOCATION.clear();
+
+      }
+
+
+      /* -----------------------------------------------------
+         Clear in-memory Conflict Detection result.
+         ----------------------------------------------------- */
+
+      if (
+        window.SWIT_CONFLICT_DETECTION &&
+        typeof window.SWIT_CONFLICT_DETECTION.clear ===
+          "function"
+      ) {
+
+        window.SWIT_CONFLICT_DETECTION.clear();
+
+      }
+
+
+      /* -----------------------------------------------------
+         Clear in-memory Final Timetable result.
+         ----------------------------------------------------- */
+
+      if (
+        window.SWIT_TIMETABLE &&
+        typeof window.SWIT_TIMETABLE.clear ===
+          "function"
+      ) {
+
+        window.SWIT_TIMETABLE.clear();
+
+      }
+
+
+      return {
+        success: true,
+        message:
+          "Generated and test timetable data cleared successfully."
+      };
+
+    } catch (error) {
+
+      console.error(
+        "SWIT Administrator Tools: Unable to clear generated data.",
+        error
+      );
+
+      return {
+        success: false,
+        message:
+          "Unable to clear generated data."
+      };
+
+    }
+
+  }
+
+
+  /* =========================================================
+     PUBLIC API
+     ========================================================= */
+
+  window.SWIT_ADMIN = {
+
+    isAdministratorLoggedIn:
+      isAdministratorLoggedIn,
+
+    clearGeneratedRecords:
+      clearGeneratedRecords
+
+  };
+
+
+}

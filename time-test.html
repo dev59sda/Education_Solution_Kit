@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SWIT Time Engine Test</title>
+  <style>
+    body { background:#111; color:#fff; font-family:Arial,sans-serif; padding:20px; }
+    h1 { color:#d4af37; }
+    pre { background:#000; padding:15px; overflow:auto; white-space:pre-wrap; }
+    .ok { color:#7CFC00; }
+    .error { color:#ff6b6b; }
+  </style>
+</head>
+<body>
+  <h1>SWIT — Time Engine Test</h1>
+  <div id="result">Testing...</div>
+  <pre id="output"></pre>
+
+  <script src="js/schoolConfig.js"></script>
+  <script src="js/timeEngine.js?v=2"></script>
+
+  <script>
+    const result = document.getElementById("result");
+    const output = document.getElementById("output");
+
+    try {
+      const config = SWIT_CONFIG.get();
+      const test = window.SWIT_TIME.generate();
+document.getElementById("output").textContent =
+  JSON.stringify(test, null, 2);
+
+      if (!test.valid) {
+        result.className = "error";
+        result.textContent = "TIME ENGINE TEST FAILED";
+        output.textContent = JSON.stringify(test, null, 2);
+      } else {
+        result.className = "ok";
+        result.textContent = "TIME ENGINE TEST PASSED";
+        output.textContent = JSON.stringify({
+          school: config.schoolIdentity,
+          structure: config.schoolStructure,
+          breaks: config.breaks,
+          schedule: test.schedule
+        }, null, 2);
+      }
+    } catch (error) {
+      result.className = "error";
+      result.textContent = "TIME ENGINE ERROR";
+      output.textContent = error.stack || error.message;
+    }
+  </script>
+</body>
+</html>

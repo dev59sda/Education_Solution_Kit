@@ -1,0 +1,506 @@
+/* =========================================================
+   SWIT — UNIVERSAL TIMETABLE MACHINE
+   MASTER CSS FOUNDATION
+   ========================================================= */
+
+:root {
+  --swit-black: #0f0f0f;
+  --swit-dark: #171717;
+  --swit-panel: #1f1f1f;
+  --swit-panel-2: #252525;
+  --swit-gold: #ffd700;
+  --swit-white: #ffffff;
+  --swit-text: #eeeeee;
+  --swit-muted: #aaaaaa;
+  --swit-border: #3a3a3a;
+  --swit-success: #4caf50;
+  --swit-danger: #f44336;
+  --swit-warning: #ff9800;
+
+  --radius: 10px;
+  --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+/* =========================================================
+   RESET
+   ========================================================= */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-height: 100vh;
+  background: var(--swit-black);
+  color: var(--swit-text);
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.5;
+}
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+
+header {
+  background: var(--swit-dark);
+  border-bottom: 2px solid var(--swit-gold);
+  padding: 18px 16px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+
+header h1 {
+  color: var(--swit-gold);
+  font-size: 2rem;
+  letter-spacing: 2px;
+}
+
+header p {
+  color: var(--swit-white);
+  font-size: 0.95rem;
+  margin-top: 4px;
+}
+
+#displaySchoolName,
+#displayAcademicSession,
+#displayCurrentTerm {
+  display: inline-block;
+  margin: 8px 4px 0;
+  color: var(--swit-gold);
+  font-size: 0.85rem;
+}
+
+/* =========================================================
+   NAVIGATION
+   ========================================================= */
+
+#switNavigation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  background: #141414;
+  border-bottom: 1px solid var(--swit-border);
+}
+
+#switNavigation button {
+  flex: 1 1 auto;
+  min-width: 120px;
+  border: 1px solid var(--swit-border);
+  border-radius: 8px;
+  background: var(--swit-panel);
+  color: var(--swit-white);
+  padding: 10px 14px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+#switNavigation button:hover,
+#switNavigation button:focus {
+  background: var(--swit-gold);
+  color: #000;
+  outline: none;
+}
+
+/* =========================================================
+   MAIN
+   ========================================================= */
+
+main {
+  width: min(1200px, 94%);
+  margin: 20px auto 40px;
+}
+
+/* =========================================================
+   SECTIONS
+   ========================================================= */
+
+section {
+  background: var(--swit-panel);
+  border: 1px solid var(--swit-border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow);
+}
+
+section h2 {
+  color: var(--swit-gold);
+  margin-bottom: 18px;
+  font-size: 1.35rem;
+  border-bottom: 1px solid var(--swit-border);
+  padding-bottom: 10px;
+}
+
+section h3 {
+  color: var(--swit-white);
+  margin: 18px 0 10px;
+}
+
+/* =========================================================
+   DASHBOARD
+   ========================================================= */
+
+#dashboardSection {
+  border-top: 3px solid var(--swit-gold);
+}
+
+#dashboardSection > div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+#dashboardSection p {
+  background: var(--swit-panel-2);
+  border: 1px solid var(--swit-border);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+#dashboardSection strong {
+  display: block;
+  color: var(--swit-muted);
+  font-size: 0.8rem;
+  margin-bottom: 4px;
+}
+
+#dashboardSection span {
+  color: var(--swit-gold);
+  font-weight: bold;
+}
+
+/* =========================================================
+   FORMS
+   ========================================================= */
+
+form {
+  width: 100%;
+}
+
+fieldset {
+  border: 1px solid var(--swit-border);
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 18px;
+}
+
+legend {
+  color: var(--swit-gold);
+  padding: 0 8px;
+  font-weight: bold;
+}
+
+label {
+  display: block;
+  color: var(--swit-white);
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #555;
+  border-radius: 7px;
+  background: #111;
+  color: var(--swit-white);
+  padding: 10px 12px;
+  font-size: 1rem;
+  margin-bottom: 14px;
+}
+
+textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #999;
+  opacity: 1;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--swit-gold);
+  outline: 2px solid rgba(255, 215, 0, 0.18);
+}
+
+/* =========================================================
+   FORM GRID
+   ========================================================= */
+
+fieldset > div,
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+fieldset > div > div,
+.form-grid > div {
+  min-width: 0;
+}
+
+/* =========================================================
+   BUTTONS
+   ========================================================= */
+
+button {
+  border: none;
+  border-radius: 8px;
+  background: var(--swit-gold);
+  color: #000;
+  padding: 11px 18px;
+  font-size: 0.95rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.05);
+}
+
+button:active {
+  transform: translateY(0);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+#saveSchoolSetup {
+  width: 100%;
+  margin-top: 8px;
+  font-size: 1rem;
+  padding: 14px;
+}
+
+/* =========================================================
+   MANAGEMENT CONTAINERS
+   ========================================================= */
+
+#teacherManagementContainer,
+#classManagementContainer,
+#subjectManagementContainer,
+#allocationManagementContainer,
+#automaticAllocationContainer,
+#conflictResults,
+#teacherTimetableContainer,
+#classTimetableContainer,
+#reportsContainer {
+  min-height: 60px;
+}
+
+#specialActivitiesContainer {
+  margin-bottom: 10px;
+}
+
+/* =========================================================
+   TABLES
+   ========================================================= */
+
+table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-top: 14px;
+  background: #111;
+}
+
+th,
+td {
+  border: 1px solid var(--swit-border);
+  padding: 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+th {
+  background: var(--swit-dark);
+  color: var(--swit-gold);
+}
+
+td {
+  color: var(--swit-text);
+}
+
+tr:nth-child(even) {
+  background: #181818;
+}
+
+/* =========================================================
+   STATUS / MESSAGES
+   ========================================================= */
+
+.success {
+  color: var(--swit-success);
+}
+
+.error,
+.conflict {
+  color: var(--swit-danger);
+}
+
+.warning {
+  color: var(--swit-warning);
+}
+
+.info {
+  color: var(--swit-gold);
+}
+
+/* =========================================================
+   UTILITY
+   ========================================================= */
+
+.hidden {
+  display: none !important;
+}
+
+.text-center {
+  text-align: center;
+}
+
+.full-width {
+  width: 100%;
+}
+
+/* =========================================================
+   MOBILE
+   ========================================================= */
+
+@media (max-width: 700px) {
+  html, body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+  }
+
+  header {
+    padding: 14px 10px;
+  }
+
+  header h1 {
+    font-size: 1.55rem;
+  }
+
+  header p {
+    font-size: 0.82rem;
+  }
+
+  main {
+    width: 96%;
+    margin-top: 12px;
+  }
+
+  section {
+    padding: 14px;
+  }
+
+  section h2 {
+    font-size: 1.15rem;
+  }
+
+  fieldset > div,
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  #switNavigation {
+    gap: 6px;
+    padding: 8px;
+  }
+
+  #switNavigation button {
+    min-width: 0;
+    width: 100%;
+  }
+
+  th,
+  td {
+    padding: 5px 3px;
+    font-size: 0.72rem;
+    overflow-wrap: anywhere;
+  }
+
+  table {
+    table-layout: fixed;
+    width: 100%;
+  }
+}
+
+/* =========================================================
+   SMALL PHONES
+   ========================================================= */
+
+@media (max-width: 400px) {
+  header h1 {
+    font-size: 1.35rem;
+  }
+
+  section {
+    padding: 11px;
+  }
+
+  input,
+  select,
+  textarea,
+  button {
+    font-size: 0.9rem;
+  }
+}
+
+
+.timetable-container {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+}
+
+
+/* =========================================================
+   SCHOOL TIMETABLE — RESPONSIVE HORIZONTAL SLIDER
+   ========================================================= */
+
+#schoolTimetable {
+  width: max-content;
+  min-width: 720px;
+  max-width: none;
+  table-layout: auto;
+}
+
+/* =========================================================
+   SPECIAL ACTIVITIES ROW
+   ========================================================= */
+
+#specialActivitiesContainer > div {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 0.7fr 1.2fr auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 12px;
+}
+
+#specialActivitiesContainer .danger-button {
+  white-space: nowrap;
+  margin: 0;
+}

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SWIT Automatic Allocation Test</title>
+</head>
+
+<body>
+
+  <h1>SWIT — Automatic Allocation Engine Test</h1>
+
+  <pre id="output">Testing...</pre>
+
+  <script src="js/schoolConfig.js"></script>
+  <script src="js/schoolSetup.js"></script>
+  <script src="js/timeEngine.js"></script>
+  <script src="js/teacherManagement.js"></script>
+  <script src="js/classManagement.js"></script>
+  <script src="js/subjectManagement.js"></script>
+  <script src="js/subjectAllocation.js"></script>
+  <script src="js/automaticAllocation.js"></script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+      const output =
+        document.getElementById("output");
+
+      try {
+
+        /*
+         * STEP 1
+         * Generate the school's time schedule.
+         */
+        const timeSchedule =
+          window.SWIT_TIME.generate();
+
+        /*
+         * STEP 2
+         * Automatic Allocation consumes
+         * the periods produced by the Time Engine.
+         */
+        const result =
+          window.SWIT_AUTO_ALLOCATION.generate();
+
+        output.textContent =
+          JSON.stringify(
+            {
+              timeSchedule: timeSchedule,
+              automaticAllocation: result
+            },
+            null,
+            2
+          );
+
+        console.log(
+          "SWIT Time Engine:",
+          timeSchedule
+        );
+
+        console.log(
+          "SWIT Automatic Allocation:",
+          result
+        );
+
+      } catch (error) {
+
+        output.textContent =
+          "ERROR:\n\n" +
+          error.message;
+
+        console.error(
+          "SWIT Automatic Allocation Test Error:",
+          error
+        );
+      }
+    });
+  </script>
+
+</body>
+</html>

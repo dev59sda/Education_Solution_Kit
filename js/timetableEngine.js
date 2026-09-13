@@ -1,0 +1,787 @@
+(function () {
+  "use strict";
+
+  /*
+   * =========================================================
+   * SWIT TIMETABLE ENGINE
+   * =========================================================
+   *
+   * Responsibility:
+   * Convert a validated automatic allocation result
+   * into the final school timetable data.
+   *
+   * This engine does NOT:
+   * - create school rules
+   * - calculate lesson times
+   * - allocate subjects
+   * - repair conflicts
+   * - modify teacher/class/subject records
+   *
+   * Pipeline:
+   *
+   * TIME ENGINE
+   *      ↓
+   * AUTOMATIC ALLOCATION
+   *      ↓
+   * CONFLICT DETECTION
+   *      ↓
+   * TIMETABLE ENGINE
+   *      ↓
+   * FINAL TIMETABLE
+   *
+   * =========================================================
+   */
+
+  const TIMETABLE_STORAGE_KEY =
+    "switFinalTimetable";
+
+  let timetableResult = null;
+
+
+  /* =========================================================
+     UTILITIES
+     ========================================================= */
+
+  function clone(value) {
+    return JSON.parse(
+      JSON.stringify(value)
+    );
+  }
+
+
+  function normalizeText(value) {
+    if (typeof value !== "string") {
+      return "";
+    }
+
+    return value.trim();
+  }
+
+
+  function normalizeDay(value) {
+    const day =
+      normalizeText(value);
+
+    const days = [
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday"
+    ];
+
+    for (let i = 0; i < days.length; i++) {
+      if (
+        days[i].toLowerCase() ===
+        day.toLowerCase()
+      ) {
+        return days[i];
+      }
+    }
+
+    return "";
+  }
+
+
+  function normalizePeriodNumber(value) {
+    const number =
+      Number(value);
+
+    if (
+      !Number.isInteger(number) ||
+      number <= 0
+    ) {
+      return null;
+    }
+
+    return number;
+  }
+
+
+  function normalizePlacement(placement) {
+    if (
+      !placement ||
+      typeof placement !== "object"
+    ) {
+      return null;
+    }
+
+    const allocationId =
+      normalizeText(
+        placement.allocationId
+      );
+
+    const teacherId =
+      normalizeText(
+        placement.teacherId
+      );
+
+    const subjectId =
+      normalizeText(
+        placement.subjectId
+      );
+
+    const classId =
+      normalizeText(
+        placement.classId
+      );
+
+    const day =
+      normalizeDay(
+        placement.day
+      );
+
+    const periodNumber =
+      normalizePeriodNumber(
+        placement.periodNumber
+      );
+
+    const startTime =
+      normalizeText(
+        placement.startTime
+      );
+
+    const endTime =
+      normalizeText(
+        placement.endTime
+      );
+
+    if (
+      !allocationId ||
+      !teacherId ||
+      !subjectId ||
+      !classId ||
+      !day ||
+      periodNumber === null ||
+      !startTime ||
+      !endTime
+    ) {
+      return null;
+    }
+
+    return {
+      allocationId:
+        allocationId,
+
+      teacherId:
+        teacherId,
+
+      subjectId:
+        subjectId,
+
+      classId:
+        classId,
+
+      day:
+        day,
+
+      periodNumber:
+        periodNumber,
+
+      startTime:
+        startTime,
+
+      endTime:
+        endTime
+    };
+  }
+
+
+  /* =========================================================
+     DATA SOURCES
+     ========================================================= */
+
+  function getAutomaticAllocationResult() {
+    if (
+      !window.SWIT_AUTO_ALLOCATION ||
+      typeof
+        window.SWIT_AUTO_ALLOCATION.get !==
+        "function"
+    ) {
+      return null;
+    }
+
+    return (
+      window.SWIT_AUTO_ALLOCATION.get()
+    );
+  }
+
+
+  function getConflictResult() {
+    if (
+      !window.SWIT_CONFLICTS ||
+      typeof
+        window.SWIT_CONFLICTS.get !==
+        "function"
+    ) {
+      return null;
+    }
+
+    return (
+      window.SWIT_CONFLICTS.get()
+    );
+  }
+
+
+  function getActiveAllocations() {
+    if (
+      !window.SWIT_ALLOCATIONS ||
+      typeof
+        window.SWIT_ALLOCATIONS.getAll !==
+        "function"
+    ) {
+      return [];
+    }
+
+    return window.SWIT_ALLOCATIONS
+      .getAll()
+      .filter(function (allocation) {
+        return (
+          allocation &&
+          allocation.status ===
+            "active"
+        );
+      });
+  }
+
+
+  /* =========================================================
+     VALIDATION
+     ========================================================= */
+
+  function validatePlacementAgainstAllocation(
+    placement,
+    allocations
+  ) {
+    const allocation =
+      allocations.find(
+        function (item) {
+          return (
+            item.id ===
+            placement.allocationId
+          );
+        }
+      );
+
+    if (!allocation) {
+      return false;
+    }
+
+    return (
+      allocation.teacherId ===
+        placement.teacherId &&
+      allocation.subjectId ===
+        placement.subjectId &&
+      allocation.classId ===
+        placement.classId
+    );
+  }
+
+
+  function validatePlacements(
+    placements
+  ) {
+    const allocations =
+      getActiveAllocations();
+
+    const validPlacements = [];
+    const rejectedPlacements = [];
+
+    placements.forEach(
+      function (placement) {
+        const normalized =
+          normalizePlacement(
+            placement
+          );
+
+        if (!normalized) {
+          rejectedPlacements.push({
+            placement:
+              placement,
+
+            reason:
+              "Invalid or incomplete placement."
+          });
+
+          return;
+        }
+
+        if (
+          !validatePlacementAgainstAllocation(
+            normalized,
+            allocations
+          )
+        ) {
+          rejectedPlacements.push({
+            placement:
+              normalized,
+
+            reason:
+              "Placement does not match an active subject allocation."
+          });
+
+          return;
+        }
+
+        validPlacements.push(
+          normalized
+        );
+      }
+    );
+
+    return {
+      validPlacements:
+        validPlacements,
+
+      rejectedPlacements:
+        rejectedPlacements
+    };
+  }
+
+
+  /* =========================================================
+     CONFLICT GATE
+     ========================================================= */
+
+  function conflictsAllowTimetable() {
+    const result =
+      getConflictResult();
+
+    /*
+     * If Conflict Detection has produced
+     * a result, the timetable must only
+     * proceed when that result is valid.
+     */
+    if (result) {
+      return result.valid === true;
+    }
+
+    /*
+     * No conflict result means the
+     * timetable has not yet been validated.
+     */
+    return false;
+  }
+
+
+  /* =========================================================
+     * FINAL TIMETABLE ROWS
+     * ========================================================= */
+
+  function createTimetableRows(
+    placements
+  ) {
+    return placements
+      .slice()
+      .sort(function (a, b) {
+
+        const dayOrder = [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday"
+        ];
+
+        const dayDifference =
+          dayOrder.indexOf(a.day) -
+          dayOrder.indexOf(b.day);
+
+        if (
+          dayDifference !== 0
+        ) {
+          return dayDifference;
+        }
+
+        return (
+          a.periodNumber -
+          b.periodNumber
+        );
+      })
+      .map(function (placement) {
+
+        return {
+          day:
+            placement.day,
+
+          periodNumber:
+            placement.periodNumber,
+
+          startTime:
+            placement.startTime,
+
+          endTime:
+            placement.endTime,
+
+          teacherId:
+            placement.teacherId,
+
+          subjectId:
+            placement.subjectId,
+
+          classId:
+            placement.classId,
+
+          allocationId:
+            placement.allocationId
+        };
+      });
+  }
+
+
+  /* =========================================================
+     GENERATE FINAL TIMETABLE
+     ========================================================= */
+
+  function generateTimetable() {
+
+    const automaticResult =
+      getAutomaticAllocationResult();
+
+    if (!automaticResult) {
+
+      const result = {
+        status:
+          "no-automatic-allocation",
+
+        valid: false,
+
+        generatedAt:
+          new Date().toISOString(),
+
+        rows: [],
+
+        rejectedPlacements: [],
+
+        totals: {
+          placementsChecked: 0,
+
+          finalPlacements: 0,
+
+          rejectedPlacements: 0
+        },
+
+        message:
+          "No Automatic Allocation result is available."
+      };
+
+      timetableResult =
+        result;
+
+      saveTimetableResult();
+
+      return clone(result);
+    }
+
+
+    /*
+     * Automatic Allocation must
+     * complete successfully.
+     */
+
+    if (
+      automaticResult.status !==
+      "complete"
+    ) {
+
+      const result = {
+        status:
+          "allocation-not-complete",
+
+        valid: false,
+
+        generatedAt:
+          new Date().toISOString(),
+
+        rows: [],
+
+        rejectedPlacements: [],
+
+        totals: {
+          placementsChecked: 0,
+
+          finalPlacements: 0,
+
+          rejectedPlacements: 0
+        },
+
+        message:
+          "Automatic Allocation did not complete successfully."
+      };
+
+      timetableResult =
+        result;
+
+      saveTimetableResult();
+
+      return clone(result);
+    }
+
+
+    /*
+     * Conflict Detection is the
+     * safety gate for the final timetable.
+     */
+
+    if (
+      !conflictsAllowTimetable()
+    ) {
+
+      const conflictResult =
+        getConflictResult();
+
+      const result = {
+        status:
+          "conflicts-present",
+
+        valid: false,
+
+        generatedAt:
+          new Date().toISOString(),
+
+        rows: [],
+
+        rejectedPlacements: [],
+
+        totals: {
+          placementsChecked:
+            Array.isArray(
+              automaticResult.placements
+            )
+              ? automaticResult
+                  .placements.length
+              : 0,
+
+          finalPlacements: 0,
+
+          rejectedPlacements: 0
+        },
+
+        conflictCount:
+          conflictResult &&
+          conflictResult.totals
+            ? conflictResult
+                .totals.conflictCount
+            : null,
+
+        message:
+          "Final timetable cannot be generated until Conflict Detection reports a valid result."
+      };
+
+      timetableResult =
+        result;
+
+      saveTimetableResult();
+
+      return clone(result);
+    }
+
+
+    const placements =
+      Array.isArray(
+        automaticResult.placements
+      )
+        ? automaticResult.placements
+        : [];
+
+
+    /*
+     * Validate the placement data
+     * against active allocations.
+     */
+
+    const validation =
+      validatePlacements(
+        placements
+      );
+
+
+    const rows =
+      createTimetableRows(
+        validation.validPlacements
+      );
+
+
+    const result = {
+
+      status:
+        "complete",
+
+      valid:
+        validation.rejectedPlacements
+          .length === 0,
+
+      generatedAt:
+        new Date().toISOString(),
+
+      rows:
+        rows,
+
+      rejectedPlacements:
+        validation
+          .rejectedPlacements,
+
+      totals: {
+
+        placementsChecked:
+          placements.length,
+
+        finalPlacements:
+          rows.length,
+
+        rejectedPlacements:
+          validation
+            .rejectedPlacements
+            .length
+      },
+
+      message:
+        validation
+          .rejectedPlacements
+          .length === 0
+          ? "Final timetable generated successfully."
+          : "Timetable generated with rejected placements that require review."
+    };
+
+
+    timetableResult =
+      result;
+
+    saveTimetableResult();
+
+    return clone(result);
+  }
+
+
+  /* =========================================================
+     STORAGE
+     ========================================================= */
+
+  function saveTimetableResult() {
+
+    if (!timetableResult) {
+      return false;
+    }
+
+    localStorage.setItem(
+      TIMETABLE_STORAGE_KEY,
+      JSON.stringify(
+        timetableResult
+      )
+    );
+
+    return true;
+  }
+
+
+  function loadTimetableResult() {
+
+    const raw =
+      localStorage.getItem(
+        TIMETABLE_STORAGE_KEY
+      );
+
+    if (!raw) {
+      timetableResult = null;
+      return null;
+    }
+
+    try {
+
+      timetableResult =
+        JSON.parse(raw);
+
+      return clone(
+        timetableResult
+      );
+
+    } catch (error) {
+
+      console.error(
+        "SWIT Timetable Engine: Unable to load saved result.",
+        error
+      );
+
+      timetableResult = null;
+
+      return null;
+    }
+  }
+
+
+  function getTimetableResult() {
+
+    return timetableResult
+      ? clone(timetableResult)
+      : null;
+  }
+
+
+  function clearTimetableResult() {
+
+    timetableResult = null;
+
+    localStorage.removeItem(
+      TIMETABLE_STORAGE_KEY
+    );
+
+    return true;
+  }
+
+
+  /* =========================================================
+     INITIALIZATION
+     ========================================================= */
+
+  function initializeTimetableEngine() {
+
+    loadTimetableResult();
+
+    console.log(
+      "SWIT Timetable Engine initialized."
+    );
+
+    return getTimetableResult();
+  }
+
+
+  /* =========================================================
+     PUBLIC API
+     ========================================================= */
+
+  window.SWIT_TIMETABLE = {
+
+    initialize:
+      initializeTimetableEngine,
+
+    generate:
+      generateTimetable,
+
+    run:
+      generateTimetable,
+
+    get:
+      getTimetableResult,
+
+    load:
+      loadTimetableResult,
+
+    save:
+      saveTimetableResult,
+
+    clear:
+      clearTimetableResult
+
+  };
+
+
+  /* =========================================================
+     DOM READY
+     ========================================================= */
+
+  document.addEventListener(
+    "DOMContentLoaded",
+    initializeTimetableEngine
+  );
+
+})();

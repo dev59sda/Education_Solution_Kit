@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>SWIT Allocation Inspection</title>
+</head>
+<body>
+  <h2>SWIT Allocation Inspection</h2>
+  <pre id="output">Loading...</pre>
+
+  <script src="js/schoolConfig.js"></script>
+  <script src="js/teacherManagement.js"></script>
+  <script src="js/classManagement.js"></script>
+  <script src="js/subjectManagement.js"></script>
+  <script src="js/subjectAllocation.js"></script>
+
+  <script>
+    const output = document.getElementById("output");
+
+    const records =
+      window.SWIT_ALLOCATIONS &&
+      window.SWIT_ALLOCATIONS.getAll
+        ? window.SWIT_ALLOCATIONS.getAll()
+        : [];
+
+    output.textContent = JSON.stringify(records, null, 2);
+  </script>
+</body>
+</html>
