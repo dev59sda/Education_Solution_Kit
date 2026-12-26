@@ -4,7 +4,8 @@
   const GENERATED_KEYS = [
     "switAutomaticAllocationResult",
     "switConflictDetectionResult",
-    "switFinalTimetable"
+    "switFinalTimetable",
+    "switIdTimetableReview"
   ];
 
   function clearGeneratedRecords() {

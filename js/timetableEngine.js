@@ -745,6 +745,102 @@
   }
 
 
+  function publishApprovedDraft() {
+    let record;
+
+    try {
+      const raw = localStorage.getItem("switIdTimetableReview");
+      record = raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      return { status: "error", valid: false,
+        message: "The saved review record cannot be read: " + error.message };
+    }
+
+    if (!record || record.status !== "approved") {
+      return { status: "not-approved", valid: false,
+        message: "Publication refused: administrator approval is required." };
+    }
+
+    if (record.publicationStatus === "published") {
+      return { status: "already-published", valid: false,
+        message: "This approved timetable has already been published." };
+    }
+
+    const draft = record.draft;
+
+    if (!record.validation || record.validation.valid !== true ||
+        !draft || draft.success !== true ||
+        !Array.isArray(draft.placements) ||
+        draft.placements.length === 0 ||
+        draft.placements.length !== draft.requiredPlacements ||
+        draft.placedPlacements !== draft.requiredPlacements) {
+      return { status: "invalid-draft", valid: false,
+        message: "Publication refused: the approved draft is incomplete or has failed validation." };
+    }
+
+    const checked = validatePlacements(draft.placements);
+
+    if (checked.rejectedPlacements.length !== 0 ||
+        checked.validPlacements.length !== draft.placements.length) {
+      return { status: "allocation-mismatch", valid: false,
+        message: "Publication refused: one or more placements no longer match active subject allocations." };
+    }
+
+    const rows = createTimetableRows(checked.validPlacements);
+
+    if (rows.length !== draft.placements.length) {
+      return { status: "row-mismatch", valid: false,
+        message: "Publication refused: the final timetable rows do not match the approved draft." };
+    }
+
+    const publishedAt = new Date().toISOString();
+
+    const result = {
+      status: "complete",
+      valid: true,
+      generatedAt: publishedAt,
+      publishedAt: publishedAt,
+      approvedAt: record.approvedAt || null,
+      source: "approved-id-draft",
+      rows: rows,
+      rejectedPlacements: [],
+      totals: {
+        placementsChecked: draft.placements.length,
+        finalPlacements: rows.length,
+        rejectedPlacements: 0
+      },
+      message: "Approved timetable published successfully."
+    };
+
+    try {
+      localStorage.setItem(
+        TIMETABLE_STORAGE_KEY,
+        JSON.stringify(result)
+      );
+      timetableResult = result;
+    } catch (error) {
+      return { status: "save-failed", valid: false,
+        message: "The final timetable could not be saved: " + error.message };
+    }
+
+    record.publicationStatus = "published";
+    record.publishedAt = publishedAt;
+
+    try {
+      localStorage.setItem(
+        "switIdTimetableReview",
+        JSON.stringify(record)
+      );
+    } catch (error) {
+      result.message =
+        "Timetable saved and published, but the review record could not be updated: " +
+        error.message;
+    }
+
+    return clone(result);
+  }
+
+
   /* =========================================================
      PUBLIC API
      ========================================================= */
@@ -768,6 +864,12 @@
 
     save:
       saveTimetableResult,
+
+    publish:
+      publishApprovedDraft,
+
+    publishApprovedDraft:
+      publishApprovedDraft,
 
     clear:
       clearTimetableResult
