@@ -560,6 +560,60 @@
 
       </div>
 
+      <!-- DOUBLE PERIOD SETUP -->
+
+      <div class="module-card">
+
+        <h3>Double Period Setup</h3>
+
+        <p class="module-description">
+          Specify subjects that must occupy two consecutive lesson periods.
+        </p>
+
+        <div class="form-grid">
+
+          <div class="form-group">
+            <label for="doublePeriodAllocation">
+              Subject / Class / Teacher
+            </label>
+            <select id="doublePeriodAllocation">
+              <option value="">Select allocation</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="doublePeriodDay">Day of the Week</label>
+            <select id="doublePeriodDay">
+              <option value="">Select day</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="doublePeriodFirst">First Period</label>
+            <select id="doublePeriodFirst">
+              <option value="">Select first period</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="doublePeriodSecond">Second Period</label>
+            <select id="doublePeriodSecond">
+              <option value="">Select second period</option>
+            </select>
+          </div>
+
+        </div>
+
+        <button type="button" id="saveDoublePeriod">
+          Save the Setup
+        </button>
+
+        <div id="doublePeriodMessage" role="status"></div>
+
+        <div id="doublePeriodRecords"></div>
+
+      </div>
+
 
       <div class="setup-actions">
 
@@ -871,6 +925,7 @@
 
   <p style="color:#D4AF37; text-align:center;">Smart Wizard Information Technology</p>
 
+  <script src="js/sqliteStorage.js"></script>
   <script src="js/schoolConfig.js"></script>
   <script src="js/specialActivities.js"></script>
 <script src="js/schoolSetup.js"></script>
@@ -880,6 +935,7 @@
 <script src="js/timetablePrinter.js"></script>
 <script src="js/subjectManagement.js"></script>
 <script src="js/subjectAllocation.js"></script>
+<script src="js/doublePeriodSchedule.js"></script>
 <script src="js/idTimetableEngine.js?v=20261226-2"></script>
   <script src="js/idTimetableAllocationController.js"></script>
 

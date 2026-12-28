@@ -57,6 +57,8 @@ const DEFAULT_SCHOOL_CONFIG = {
 
   specialActivities: [],
 
+  doublePeriodSchedule: [],
+
   schoolDays: [
     "Monday",
     "Tuesday",
@@ -113,6 +115,9 @@ function getSchoolConfiguration() {
       },
       specialActivities: Array.isArray(config.specialActivities)
         ? config.specialActivities
+        : [],
+      doublePeriodSchedule: Array.isArray(config.doublePeriodSchedule)
+        ? config.doublePeriodSchedule
         : []
     };
   } catch (error) {

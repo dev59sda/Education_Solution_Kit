@@ -371,6 +371,12 @@
       return -Infinity;
     }
 
+    for (var i = 0; i < placementList.length; i++) {
+      var pl = placementList[i];
+      if (pl && (pl.allocationId === allocation.id) && pl.periodNumber === slot.periodNumber) {
+        return -Infinity;
+      }
+    }
     let score = 1000;
 
     /*
@@ -405,10 +411,35 @@
       ) * 5;
 
     /*
-      Small preference for earlier unused periods.
-      This is not a school-specific time rule.
+      FIX: Spread across period position too, not only day.
+      Same subject must not keep landing on same period number.
     */
-    score -= slot.periodNumber;
+    var samePeriodForAllocation = 0;
+    var samePeriodForClass = 0;
+    for (var i = 0; i < placementList.length; i++) {
+      var pl = placementList[i];
+      if (pl && pl.periodNumber === slot.periodNumber) {
+        if (pl.allocationId === allocation.id || pl.id === allocation.id) samePeriodForAllocation++;
+        if (pl.classId === allocation.classId) samePeriodForClass++;
+      }
+    }
+    score -= samePeriodForAllocation * 80;
+    score -= samePeriodForClass * 20;
+
+    /*
+      Small rotation so similar allocations do not all pick
+      the same first slot. Based on allocation id only, no random.
+    */
+    var h = 0;
+    var idStr = String(allocation.id || "");
+    for (var k = 0; k < idStr.length; k++) h = (h * 31 + idStr.charCodeAt(k)) % 100;
+    score += ((h + slot.periodNumber) % 5) * 2;
+
+    /*
+      Reduced preference for earlier periods.
+      Was: score -= slot.periodNumber (too strong, caused similarity)
+    */
+    score -= slot.periodNumber * 0.5;
 
     return score;
   }
@@ -432,12 +463,7 @@
         );
 
       if (usedSlotKeys.has(slotKey)) {
-        /*
-          A slot is globally reusable.
-
-          It is only blocked for this allocation
-          when the teacher or class is already occupied.
-        */
+        return;
       }
 
       const score =
@@ -476,12 +502,32 @@
         : 1;
 
     let placed = 0;
+    var myLock = null;
+    try {
+      var _locks = getAdminLocks();
+      for (var li = 0; li < _locks.length; li++) {
+        if (String(_locks[li].allocationId) === String(allocation.id)) { myLock = _locks[li]; break; }
+      }
+    } catch(e) {}
 
     for (
       let count = 0;
       count < periods;
       count += 1
     ) {
+      // PURPOSE: Admin Lock wins - place first period exactly on locked Day/Period
+      if (myLock && count === 0) {
+        var lockSlot = null;
+        for (var si = 0; si < slots.length; si++) {
+          if (String(slots[si].day).toLowerCase() === String(myLock.day).toLowerCase() && String(slots[si].periodNumber) === String(myLock.periodNumber)) { lockSlot = slots[si]; break; }
+        }
+        if (lockSlot) {
+          var lockKey = getPeriodKey(lockSlot.day, lockSlot.source, lockSlot.periodNumber - 1);
+          placements.push({ id: generatePlacementId(), allocationId: allocation.id, teacherId: allocation.teacherId, subjectId: allocation.subjectId, classId: allocation.classId, day: lockSlot.day, periodNumber: lockSlot.periodNumber, startTime: lockSlot.startTime, endTime: lockSlot.endTime, slotKey: lockKey, adminLocked: true });
+          placed += 1;
+          continue;
+        }
+      }
       const usedSlotKeys =
         new Set(
           placements
@@ -595,7 +641,16 @@
      GENERATE AUTOMATIC ALLOCATION
      ========================================================= */
 
+  function getAdminLocks() {
+    try {
+      var raw = localStorage.getItem("switAdminLocks");
+      var arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter(function(l){ return l && l.enabled !== false && l.allocationId && l.day; }) : [];
+    } catch(e) { return []; }
+  }
+
   function generateAutomaticAllocation() {
+    var adminLocks = getAdminLocks();
     const allocations =
       sortAllocations(
         getActiveAllocations()

@@ -525,6 +525,178 @@
     return { success: errors.length === 0, reservations, errors };
   }
 
+
+  function resolveDoublePeriodInstructions(prepared, slots, activityReservations) {
+    const records = specification &&
+      specification.school &&
+      Array.isArray(specification.school.doublePeriodSchedule)
+        ? specification.school.doublePeriodSchedule
+        : [];
+
+    const errors = [];
+    const pairs = [];
+    const allocationMap = new Map(
+      prepared.requirements.map(item => [item.allocationId, item])
+    );
+    const dayMap = new Map(
+      prepared.grid.map(day => [day.day.toLowerCase(), day])
+    );
+    const activityKeys = new Set((activityReservations || []).map(item =>
+      item.classId + "|" + item.day.toLowerCase() + "|" + item.periodNumber
+    ));
+    const usedClass = new Set();
+    const usedTeacher = new Set();
+    const instructionIds = new Set();
+    const periodsByAllocation = new Map();
+
+    function toMinutes(value) {
+      const match = String(value || "").trim().match(
+        /^(\d{1,2}):(\d{2})\s*(AM|PM)?$/i
+      );
+      if (!match) return null;
+
+      let hour = Number(match[1]);
+      const minute = Number(match[2]);
+      const suffix = (match[3] || "").toUpperCase();
+
+      if (minute > 59 || hour > 23) return null;
+      if (suffix) {
+        if (hour < 1 || hour > 12) return null;
+        hour = hour % 12;
+        if (suffix === "PM") hour += 12;
+      }
+      return hour * 60 + minute;
+    }
+
+    records.forEach((record, index) => {
+      if (!record || record.enabled === false) return;
+
+      const id = String(record.id || ("double-period-" + index));
+      if (instructionIds.has(id)) {
+        errors.push("Duplicate double-period instruction ID: " + id);
+        return;
+      }
+      instructionIds.add(id);
+
+      const allocation = allocationMap.get(record.allocationId);
+      if (!allocation) {
+        errors.push("Double-period instruction " + id +
+          " refers to an unknown allocation.");
+        return;
+      }
+
+      const dayName = String(record.day || "");
+      const day = dayMap.get(dayName.toLowerCase());
+      const firstNumber = Number(record.firstPeriod);
+      const secondNumber = Number(record.secondPeriod);
+
+      if (!day || !Number.isInteger(firstNumber) ||
+          !Number.isInteger(secondNumber) ||
+          secondNumber !== firstNumber + 1) {
+        errors.push("Double-period instruction " + id +
+          " must identify two consecutive periods on a valid school day.");
+        return;
+      }
+
+      const firstIndex = day.periods.findIndex(item =>
+        Number(item.periodNumber) === firstNumber
+      );
+      const secondIndex = day.periods.findIndex(item =>
+        Number(item.periodNumber) === secondNumber
+      );
+
+      if (firstIndex < 0 || secondIndex !== firstIndex + 1) {
+        errors.push("Double-period instruction " + id +
+          " is unavailable or crosses a break.");
+        return;
+      }
+
+      const first = slots.find(item =>
+        item.day.toLowerCase() === day.day.toLowerCase() &&
+        item.periodNumber === firstNumber
+      );
+      const second = slots.find(item =>
+        item.day.toLowerCase() === day.day.toLowerCase() &&
+        item.periodNumber === secondNumber
+      );
+
+      if (!first || !second) {
+        errors.push("Double-period instruction " + id +
+          " does not match available teaching slots.");
+        return;
+      }
+
+      const firstEnd = toMinutes(first.end);
+      const secondStart = toMinutes(second.start);
+      if (firstEnd !== null && secondStart !== null &&
+          secondStart > firstEnd) {
+        errors.push("Double-period instruction " + id +
+          " crosses a break or time gap.");
+        return;
+      }
+
+      for (const slot of [first, second]) {
+        const activityKey = allocation.classId + "|" +
+          slot.day.toLowerCase() + "|" + slot.periodNumber;
+
+        if (activityKeys.has(activityKey)) {
+          errors.push("Double-period instruction " + id +
+            " conflicts with a school special activity.");
+          return;
+        }
+
+        const classKey = allocation.classId + "|" + slot.slotKey;
+        const teacherKey = allocation.teacherId + "|" + slot.slotKey;
+
+        if (usedClass.has(classKey) || usedTeacher.has(teacherKey)) {
+          errors.push("Double-period instruction " + id +
+            " conflicts with another double-period instruction.");
+          return;
+        }
+
+        const fixedConflict = (prepared.fixedPlacements || []).some(fixed => {
+          const fixedAllocation = allocationMap.get(fixed.allocationId);
+          return fixedAllocation &&
+            String(fixed.day).toLowerCase() === slot.day.toLowerCase() &&
+            Number(fixed.periodNumber) === slot.periodNumber &&
+            (fixedAllocation.classId === allocation.classId ||
+             fixedAllocation.teacherId === allocation.teacherId);
+        });
+
+        if (fixedConflict) {
+          errors.push("Double-period instruction " + id +
+            " conflicts with an administrator-fixed placement.");
+          return;
+        }
+      }
+
+      const alreadyRequested =
+        periodsByAllocation.get(allocation.allocationId) || 0;
+
+      if (alreadyRequested + 2 > allocation.periodsPerWeek) {
+        errors.push("Double-period instructions exceed the weekly " +
+          "requirement for allocation " + allocation.allocationId + ".");
+        return;
+      }
+
+      for (const slot of [first, second]) {
+        usedClass.add(allocation.classId + "|" + slot.slotKey);
+        usedTeacher.add(allocation.teacherId + "|" + slot.slotKey);
+      }
+
+      periodsByAllocation.set(allocation.allocationId, alreadyRequested + 2);
+      pairs.push({
+        id,
+        allocation,
+        day: day.day,
+        first,
+        second
+      });
+    });
+
+    return { success: errors.length === 0, errors, pairs };
+  }
+
   function generateDraft() {
     const prepared = prepareSchedulingData();
 
@@ -585,6 +757,57 @@
       );
       if (slot) usedClassSlots.add(reservation.classId + "|" + slot.slotKey);
     });
+
+    const doubleResult = resolveDoublePeriodInstructions(
+      prepared, slots, activityResult.reservations
+    );
+
+    if (!doubleResult.success) {
+      return {
+        success: false,
+        status: "double-period-conflict",
+        errors: doubleResult.errors
+      };
+    }
+
+    doubleResult.pairs.forEach(pair => {
+      const allocation = pair.allocation;
+      const count = remaining.get(allocation.allocationId);
+
+      if (count < 2) {
+        errors.push("Double-period instruction exceeds remaining weekly periods: " +
+          pair.id);
+        return;
+      }
+
+      [pair.first, pair.second].forEach((slot, index) => {
+        usedClassSlots.add(allocation.classId + "|" + slot.slotKey);
+        usedTeacherSlots.add(allocation.teacherId + "|" + slot.slotKey);
+
+        placements.push({
+          id: "double-" + pair.id + "-" + (index + 1),
+          allocationId: allocation.allocationId,
+          teacherId: allocation.teacherId,
+          subjectId: allocation.subjectId,
+          classId: allocation.classId,
+          day: slot.day,
+          periodId: slot.periodId,
+          periodNumber: slot.periodNumber,
+          startTime: slot.start,
+          endTime: slot.end,
+          slotKey: slot.slotKey,
+          fixed: false,
+          doublePeriodId: pair.id,
+          doublePeriodPart: index + 1
+        });
+      });
+
+      remaining.set(allocation.allocationId, count - 2);
+    });
+
+    if (errors.length) {
+      return { success: false, status: "double-period-conflict", errors };
+    }
 
     prepared.fixedPlacements.forEach(fixed => {
       const allocation = allocationById.get(fixed.allocationId);
@@ -828,6 +1051,22 @@
       item.classId + "|" + item.day.toLowerCase() + "|" + item.periodNumber
     ));
 
+    const validationSlots = [];
+    prepared.grid.forEach(day => {
+      day.periods.forEach(period => {
+        validationSlots.push({
+          day: day.day,
+          periodNumber: period.periodNumber,
+          slotKey: day.dayId + ":" + period.periodNumber
+        });
+      });
+    });
+
+    const doubleResult = resolveDoublePeriodInstructions(
+      prepared, validationSlots, activityResult.reservations
+    );
+    errors.push(...doubleResult.errors);
+
     const requirements = new Map(
       prepared.requirements.map(item => [item.allocationId, item])
     );
@@ -897,6 +1136,42 @@
         placement.allocationId,
         (counts.get(placement.allocationId) || 0) + 1
       );
+    });
+
+    const expectedDoubleIds = new Set(
+      doubleResult.pairs.map(pair => pair.id)
+    );
+
+    doubleResult.pairs.forEach(pair => {
+      const matching = draft.placements.filter(placement =>
+        placement.doublePeriodId === pair.id
+      );
+
+      const correct = matching.length === 2 &&
+        matching.some(placement =>
+          placement.doublePeriodPart === 1 &&
+          placement.allocationId === pair.allocation.allocationId &&
+          String(placement.day).toLowerCase() === pair.day.toLowerCase() &&
+          Number(placement.periodNumber) === pair.first.periodNumber
+        ) &&
+        matching.some(placement =>
+          placement.doublePeriodPart === 2 &&
+          placement.allocationId === pair.allocation.allocationId &&
+          String(placement.day).toLowerCase() === pair.day.toLowerCase() &&
+          Number(placement.periodNumber) === pair.second.periodNumber
+        );
+
+      if (!correct) {
+        errors.push("Required double-period instruction " + pair.id +
+          " is missing, incomplete, or incorrectly placed.");
+      }
+    });
+
+    draft.placements.forEach(placement => {
+      if (placement.doublePeriodId &&
+          !expectedDoubleIds.has(placement.doublePeriodId)) {
+        errors.push("Placement refers to an unknown double-period instruction.");
+      }
     });
 
     prepared.requirements.forEach(item => {
