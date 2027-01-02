@@ -368,6 +368,32 @@
     return html;
   }
 
+
+  function getSpecialActivitiesFor(dayName, periodNumber) {
+    if (!window.SWIT_SPECIAL_ACTIVITIES ||
+        typeof window.SWIT_SPECIAL_ACTIVITIES.get !== "function") {
+      return [];
+    }
+    return window.SWIT_SPECIAL_ACTIVITIES.get().filter(function (a) {
+      return a && a.name && a.day === dayName &&
+        normalizePeriodNumber(a.period) === periodNumber;
+    });
+  }
+
+  function renderSpecialActivities(dayName, periodNumber) {
+    let html = "";
+    getSpecialActivitiesFor(dayName, periodNumber)
+      .forEach(function (a) {
+        html += `
+          <div class="timetable-entry timetable-special-activity">
+            <strong>${escapeHTML(a.name)}</strong>
+            <br><span>${escapeHTML(a.appliesTo || "All Classes")}</span>
+            <br><small>${escapeHTML(a.type || "Special Activity")}</small>
+          </div>`;
+      });
+    return html;
+  }
+
   /*
    * =========================================================
    * DEFAULT VISIBLE TIMETABLE
@@ -623,11 +649,21 @@
           "|" +
           periodNumber;
 
+        const placements =
+          placementMap[key] || [];
+
         html += `
           <td>
-            ${renderPlacement(
-              placementMap[key] || []
-            )}
+            ${
+              placements.length
+                ? renderPlacement(placements)
+                : (
+                    renderSpecialActivities(
+                      dayName,
+                      periodNumber
+                    ) || "—"
+                  )
+            }
           </td>
         `;
       });

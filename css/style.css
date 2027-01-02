@@ -504,3 +504,194 @@ tr:nth-child(even) {
   white-space: nowrap;
   margin: 0;
 }
+
+/* =========================================================
+   LANDSCAPE: NAVIGATION LEFT
+   ========================================================= */
+@media (orientation: landscape) {
+  body {
+    padding-left: 210px;
+  }
+
+  header {
+    text-align: left;
+  }
+
+  #switNavigation {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 210px;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    overflow-y: auto;
+    border-bottom: none;
+    border-right: 2px solid var(--swit-gold);
+    z-index: 1000;
+  }
+
+  #switNavigation button {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+    text-align: left;
+  }
+
+  main {
+    width: 96%;
+    margin: 16px auto 32px;
+  }
+}
+
+/* LANDSCAPE POLISH: SLIM SIDEBAR, SMALL HEADER */
+@media (orientation: landscape) {
+  body {
+    padding-left: 160px;
+  }
+
+  #switNavigation {
+    width: 160px;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  #switNavigation button {
+    padding: 8px 10px;
+    font-size: 0.85rem;
+  }
+
+  header {
+    padding: 8px 16px;
+  }
+
+  header h1 {
+    font-size: 1.3rem;
+    display: inline-block;
+  }
+
+  header p {
+    display: inline-block;
+    margin-left: 10px;
+    font-size: 0.85rem;
+  }
+
+  #displaySchoolName,
+  #displayAcademicSession,
+  #displayCurrentTerm {
+    margin-top: 2px;
+  }
+}
+
+/* LANDSCAPE POLISH 2: HEADER ONE BAND */
+@media (orientation: landscape) {
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .school-identity {
+    text-align: right;
+  }
+}
+
+/* LANDSCAPE POLISH 3: HEADER NO WRAP */
+@media (orientation: landscape) {
+  header h1 {
+    font-size: 1.1rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+    display: block;
+  }
+
+  header p {
+    display: block;
+    margin-left: 0;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+
+  .school-identity {
+    white-space: nowrap;
+    font-size: 0.8rem;
+  }
+}
+
+/* LANDSCAPE POLISH 4: HEADER THREE LAYERS CENTERED */
+@media (orientation: landscape) {
+  header {
+    display: block;
+    text-align: center;
+    padding: 8px 16px 6px;
+  }
+
+  header h1 {
+    text-align: center;
+    font-size: 1.2rem;
+  }
+
+  header p {
+    display: block;
+    text-align: center;
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--swit-gold);
+  }
+
+  .school-identity {
+    text-align: center;
+    margin-top: 2px;
+  }
+
+  #displaySchoolName,
+  #displayAcademicSession,
+  #displayCurrentTerm {
+    color: var(--swit-white);
+    margin: 0 4px;
+    font-size: 0.85rem;
+  }
+}
+
+/* PORTRAIT: NAVIGATION PINNED TOP, SCROLLING ROW */
+@media (orientation: portrait) {
+  body {
+    display: flex;
+    flex-direction: column;
+  }
+
+  header { order: 1; }
+  #switNavigation { order: 2; }
+  main { order: 3; }
+
+  #switNavigation {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  #switNavigation::-webkit-scrollbar {
+    display: none;
+  }
+
+  #switNavigation button {
+    flex: none;
+    width: auto;
+    min-width: 0;
+    white-space: nowrap;
+  }
+}
+
+/* PORTRAIT: FOOTER AT BOTTOM */
+@media (orientation: portrait) {
+  body > p {
+    order: 4;
+    text-align: center;
+    padding: 16px 8px 24px;
+  }
+}

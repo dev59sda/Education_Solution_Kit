@@ -56,6 +56,7 @@ const DEFAULT_SCHOOL_CONFIG = {
   },
 
   specialActivities: [],
+    combinedClassGroups: [],
 
   doublePeriodSchedule: [],
 

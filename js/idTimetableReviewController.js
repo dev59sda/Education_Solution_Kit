@@ -136,7 +136,7 @@
             (item.startTime || "") + " – " + (item.endTime || ""),
             subjectNames.get(item.subjectId) || item.subjectId,
             teacherNames.get(item.teacherId) || item.teacherId,
-            item.fixed ? "Administrator fixed" : "Generated"
+            item.isCombined ? "Combined Class" : item.fixed ? "Administrator fixed" : "Generated"
           ].forEach(value => row.appendChild(element("td", value)));
           table.appendChild(row);
         });

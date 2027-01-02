@@ -197,8 +197,108 @@
     const errors = [];
     const requirements = [];
     const fixedPlacements = [];
+    const combinedGroups = Array.isArray(specification.school?.combinedClassGroups)
+      ? specification.school.combinedClassGroups : [];
+    const replacedAllocationIds = new Set();
+    const combinedRequirements = [];
+    const combinedClassSubjects = new Set();
+    const combinedAssignmentIds = new Set();
+    const classIdSet = new Set(specification.classes.map(item => item.id));
+    const teacherIdSet = new Set(specification.teachers.map(item => item.id));
+    const subjectIdSet = new Set(specification.subjects.map(item => item.id));
+    const doubleRecords = Array.isArray(specification.school?.doublePeriodSchedule)
+      ? specification.school.doublePeriodSchedule : [];
+
+    combinedGroups.forEach(group => {
+      if (!group || group.status === "inactive") return;
+      const groupName = group.groupName || group.groupId || "Combined Class";
+      const classIds = Array.isArray(group.classIds) ? group.classIds : [];
+      const assignments = Array.isArray(group.assignments) ? group.assignments : [];
+
+      if (!group.groupId) errors.push("Combined Class group has no group ID.");
+      if (classIds.length < 2 || new Set(classIds).size !== classIds.length) {
+        errors.push(groupName + " must contain at least two different classes.");
+        return;
+      }
+      classIds.forEach(classId => {
+        if (!classIdSet.has(classId)) errors.push(groupName + " references an unknown class: " + classId);
+      });
+      if (!assignments.length) errors.push(groupName + " has no subject assignment.");
+
+      assignments.forEach(assignment => {
+        const periods = Number(assignment.periodsPerWeek);
+        if (!assignment.assignmentId || combinedAssignmentIds.has(assignment.assignmentId)) {
+          errors.push(groupName + " has a missing or duplicate assignment ID.");
+          return;
+        }
+        combinedAssignmentIds.add(assignment.assignmentId);
+        if (!subjectIdSet.has(assignment.subjectId)) {
+          errors.push(groupName + " references an unknown subject: " + assignment.subjectId);
+          return;
+        }
+        if (!teacherIdSet.has(assignment.teacherId)) {
+          errors.push(groupName + " references an unknown teacher: " + assignment.teacherId);
+          return;
+        }
+        if (!Number.isInteger(periods) || periods < 1) {
+          errors.push(groupName + " has an invalid periodsPerWeek value.");
+          return;
+        }
+
+        const sourceAllocationIds = [];
+        let valid = true;
+        classIds.forEach(classId => {
+          const key = classId + "|" + assignment.subjectId;
+          if (combinedClassSubjects.has(key)) {
+            errors.push(groupName + " duplicates a Combined Class subject for class " + classId + ".");
+            valid = false;
+          }
+          combinedClassSubjects.add(key);
+
+          const matches = specification.allocations.filter(item =>
+            item.classId === classId && item.subjectId === assignment.subjectId
+          );
+          if (matches.length !== 1) {
+            errors.push(groupName + " must replace exactly one ordinary allocation for class " +
+              classId + " and subject " + assignment.subjectId + "; found " + matches.length + ".");
+            valid = false;
+            return;
+          }
+          sourceAllocationIds.push(matches[0].id);
+          replacedAllocationIds.add(matches[0].id);
+        });
+        if (!valid) return;
+
+        sourceAllocationIds.forEach(allocationId => {
+          if (specification.rules.some(rule => rule.enabled !== false && rule.allocationId === allocationId)) {
+            errors.push(groupName + " replaces allocation " + allocationId +
+              " which has an administrator lock. Remove or convert the lock first.");
+          }
+          if (doubleRecords.some(record => record.enabled !== false && record.allocationId === allocationId)) {
+            errors.push(groupName + " replaces allocation " + allocationId +
+              " which has a double-period instruction. Remove or convert it first.");
+          }
+        });
+
+        combinedRequirements.push({
+          allocationId: assignment.assignmentId,
+          combinedAssignmentId: assignment.assignmentId,
+          combinedGroupId: group.groupId,
+          combinedGroupName: groupName,
+          isCombined: true,
+          teacherId: assignment.teacherId,
+          subjectId: assignment.subjectId,
+          classId: classIds[0],
+          classIds: [...classIds],
+          sourceAllocationIds,
+          periodsPerWeek: periods
+        });
+      });
+    });
+
 
     specification.allocations.forEach(allocation => {
+      if (replacedAllocationIds.has(allocation.id)) return;
       const count = Number(allocation.periodsPerWeek);
 
       if (!Number.isInteger(count) || count < 1) {
@@ -218,6 +318,7 @@
       });
     });
 
+    requirements.push(...combinedRequirements);
     specification.rules.forEach(rule => {
       if (rule.enabled === false) return;
 
@@ -281,7 +382,7 @@
       requirements,
       fixedPlacements,
       totalWeeklyPeriods: requirements.reduce(
-        (total, item) => total + item.periodsPerWeek,
+        (total, item) => total + item.periodsPerWeek * (item.classIds ? item.classIds.length : 1),
         0
       )
     };
@@ -414,7 +515,7 @@
 
     const classCapacity = specification.classes.map(schoolClass => {
       const requirements = analysis.requirements.filter(
-        item => item.classId === schoolClass.id
+        item => (item.classIds || [item.classId]).includes(schoolClass.id)
       );
 
       const required = requirements.reduce(
@@ -880,12 +981,12 @@
 
     jobs.sort((a, b) => {
       const aChoices = slots.filter(slot =>
-        !usedClassSlots.has(a.classId + "|" + slot.slotKey) &&
+        !(a.classIds || [a.classId]).some(classId => usedClassSlots.has(classId + "|" + slot.slotKey)) &&
         !usedTeacherSlots.has(a.teacherId + "|" + slot.slotKey)
       ).length;
 
       const bChoices = slots.filter(slot =>
-        !usedClassSlots.has(b.classId + "|" + slot.slotKey) &&
+        !(b.classIds || [b.classId]).some(classId => usedClassSlots.has(classId + "|" + slot.slotKey)) &&
         !usedTeacherSlots.has(b.teacherId + "|" + slot.slotKey)
       ).length;
 
@@ -909,11 +1010,11 @@
 
       const candidateSlots = slots.map((slot, index) => {
         const classDayLoad = placements.filter(item =>
-          item.classId === allocation.classId && item.day === slot.day
+          (allocation.classIds || [allocation.classId]).includes(item.classId) && item.day === slot.day
         ).length;
 
         const subjectDayLoad = placements.filter(item =>
-          item.classId === allocation.classId &&
+          (allocation.classIds || [allocation.classId]).includes(item.classId) &&
           item.subjectId === allocation.subjectId &&
           item.day === slot.day
         ).length;
@@ -923,7 +1024,7 @@
         ).length;
 
         const adjacentSubjectLoad = placements.filter(item =>
-          item.classId === allocation.classId &&
+          (allocation.classIds || [allocation.classId]).includes(item.classId) &&
           item.subjectId === allocation.subjectId &&
           item.day === slot.day &&
           Math.abs(item.periodNumber - slot.periodNumber) === 1
@@ -934,7 +1035,7 @@
         const consecutivePeriodRepeat = placements.filter(item => {
           const existingDayIndex = dayOrder.get(item.day.toLowerCase());
 
-          return item.classId === allocation.classId &&
+          return (allocation.classIds || [allocation.classId]).includes(item.classId) &&
             item.subjectId === allocation.subjectId &&
             item.periodNumber === slot.periodNumber &&
             Math.abs(existingDayIndex - currentDayIndex) === 1;
@@ -954,10 +1055,11 @@
 
       for (const candidate of candidateSlots) {
         const slot = candidate.slot;
-        const classKey = allocation.classId + "|" + slot.slotKey;
+        const classIds = allocation.classIds || [allocation.classId];
+        const classKeys = classIds.map(classId => classId + "|" + slot.slotKey);
         const teacherKey = allocation.teacherId + "|" + slot.slotKey;
 
-        if (usedClassSlots.has(classKey) ||
+        if (classKeys.some(classKey => usedClassSlots.has(classKey)) ||
             usedTeacherSlots.has(teacherKey)) {
           continue;
         }
@@ -967,7 +1069,7 @@
         const repeatsPreviousOrNextDay = placements.some(item => {
           const existingDayIndex = dayOrder.get(item.day.toLowerCase());
 
-          return item.classId === allocation.classId &&
+          return (allocation.classIds || [allocation.classId]).includes(item.classId) &&
             item.subjectId === allocation.subjectId &&
             item.periodNumber === slot.periodNumber &&
             currentDayIndex !== undefined &&
@@ -979,28 +1081,35 @@
           continue;
         }
 
-        usedClassSlots.add(classKey);
+        classKeys.forEach(classKey => usedClassSlots.add(classKey));
         usedTeacherSlots.add(teacherKey);
-
-        placements.push({
-          id: "draft-" + allocation.allocationId + "-" + index,
-          allocationId: allocation.allocationId,
-          teacherId: allocation.teacherId,
-          subjectId: allocation.subjectId,
-          classId: allocation.classId,
-          day: slot.day,
-          periodId: slot.periodId,
-          periodNumber: slot.periodNumber,
-          startTime: slot.start,
-          endTime: slot.end,
-          slotKey: slot.slotKey,
-          fixed: false
+        classIds.forEach(classId => {
+          placements.push({
+            id: "draft-" + allocation.allocationId + "-" + index + "-" + classId,
+            allocationId: allocation.allocationId,
+            teacherId: allocation.teacherId,
+            subjectId: allocation.subjectId,
+            classId,
+            classIds: [...classIds],
+            isCombined: !!allocation.isCombined,
+            combinedGroupId: allocation.combinedGroupId || null,
+            combinedGroupName: allocation.combinedGroupName || null,
+            combinedAssignmentId: allocation.combinedAssignmentId || null,
+            combinedPlacementId: allocation.isCombined
+              ? "combined-" + allocation.allocationId + "-" + index
+              : null,
+            sourceAllocationIds: allocation.sourceAllocationIds || null,
+            day: slot.day, periodId: slot.periodId,
+            periodNumber: slot.periodNumber,
+            startTime: slot.start, endTime: slot.end,
+            slotKey: slot.slotKey, fixed: false
+          });
         });
 
         if (placeNext(index + 1)) return true;
 
-        placements.pop();
-        usedClassSlots.delete(classKey);
+        placements.splice(placements.length - classIds.length, classIds.length);
+        classKeys.forEach(classKey => usedClassSlots.delete(classKey));
         usedTeacherSlots.delete(teacherKey);
       }
 
@@ -1073,7 +1182,7 @@
 
     const counts = new Map();
     const classSlots = new Set();
-    const teacherSlots = new Set();
+    const teacherSlots = new Map();
     const placementIds = new Set();
     const gridSlots = new Set();
 
@@ -1096,7 +1205,7 @@
 
       if (placement.teacherId !== allocation.teacherId ||
           placement.subjectId !== allocation.subjectId ||
-          placement.classId !== allocation.classId) {
+          !(allocation.classIds || [allocation.classId]).includes(placement.classId)) {
         errors.push(label + ": allocation IDs do not match source records.");
       }
 
@@ -1125,12 +1234,14 @@
         errors.push(label + ": class has a timetable clash.");
       }
 
-      if (teacherSlots.has(teacherKey)) {
+      if (teacherSlots.has(teacherKey) &&
+          !(placement.combinedPlacementId &&
+            teacherSlots.get(teacherKey) === placement.combinedPlacementId)) {
         errors.push(label + ": teacher has a timetable clash.");
       }
 
       classSlots.add(classKey);
-      teacherSlots.add(teacherKey);
+      if (!teacherSlots.has(teacherKey)) teacherSlots.set(teacherKey, placement.combinedPlacementId || null);
 
       counts.set(
         placement.allocationId,
@@ -1177,13 +1288,47 @@
     prepared.requirements.forEach(item => {
       const actual = counts.get(item.allocationId) || 0;
 
-      if (actual !== item.periodsPerWeek) {
+      const expectedPlacements = item.periodsPerWeek * (item.classIds ? item.classIds.length : 1);
+      if (actual !== expectedPlacements) {
         errors.push(
           "Allocation " + item.allocationId +
-          ": expected " + item.periodsPerWeek +
+          ": expected " + expectedPlacements +
           " placements, found " + actual + "."
         );
       }
+    });
+
+    
+    prepared.requirements.filter(item => item.isCombined).forEach(item => {
+      const linked = draft.placements.filter(p => p.allocationId === item.allocationId);
+      const groups = new Map();
+      linked.forEach(p => {
+        if (!p.combinedPlacementId) {
+          errors.push("Combined placement for " + item.allocationId + " has no combinedPlacementId.");
+          return;
+        }
+        if (!groups.has(p.combinedPlacementId)) groups.set(p.combinedPlacementId, []);
+        groups.get(p.combinedPlacementId).push(p);
+      });
+      if (groups.size !== item.periodsPerWeek) {
+        errors.push("Combined allocation " + item.allocationId + ": expected " +
+          item.periodsPerWeek + " shared lessons, found " + groups.size + ".");
+      }
+      groups.forEach((group, combinedPlacementId) => {
+        const first = group[0];
+        const classIds = group.map(p => p.classId).sort();
+        const expectedClassIds = [...item.classIds].sort();
+        const complete = group.length === item.classIds.length &&
+          JSON.stringify(classIds) === JSON.stringify(expectedClassIds) &&
+          group.every(p => p.teacherId === item.teacherId &&
+            p.subjectId === item.subjectId &&
+            p.day === first.day &&
+            p.periodNumber === first.periodNumber);
+        if (!complete) {
+          errors.push("Combined lesson " + combinedPlacementId +
+            " is incomplete or its classes do not share the same subject, teacher, day and period.");
+        }
+      });
     });
 
     prepared.fixedPlacements.forEach(fixed => {
