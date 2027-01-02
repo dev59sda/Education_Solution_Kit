@@ -16,3 +16,15 @@ __pycache__/
 /0
 /5
 /small
+
+# One-off scripts and dev tools, never deploy
+fix.py
+fix_admin_tools.py
+patch.py
+remove_admin.py
+new_score.js
+forgot-admin.html
+show-admin.html
+storage-check.html
+migrate.html
+swit_allocation_review/
