@@ -1,0 +1,18 @@
+# Backups and snapshots
+backups/
+*.before-*
+*.backup
+*.backup2
+*.bak-*
+*.OLD-ENGINE
+*.DISABLED
+*.tar.gz
+
+# Data and cache
+*.db
+__pycache__/
+
+# Stray accidental files
+/0
+/5
+/small
